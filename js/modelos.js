@@ -55,92 +55,134 @@ export const CORES = {
   roxo: 0xb45cff, laranja: 0xff9a2a, oliva: 0x55613a, olivaEscuro: 0x3a4328, esteira: 0x1d1f22, madeira: 0x8a5a2b,
 };
 
-// ---------------- Cameraman (jogador e aliado)
+// ---------------- Cameraman aliado: corpo em proporção de gente (terno, camisa, gravata, sapato) e cabeça de
+// câmera de segurança (carcaça, quebra-sol, lente de vidro, cabo). Modelo próprio, feito de formas simples.
 export function criarCameraman(corLuz = CORES.ciano, corCorpo = CORES.terno) {
-  const g = new THREE.Group();
-  // paletó e calça de tecido (a cor clara multiplica a trama escura da textura)
-  const mCorpo = new THREE.MeshStandardMaterial({ color: new THREE.Color(corCorpo).multiplyScalar(4.2), map: tex.tecido(), metalness: 0, roughness: 0.92 });
-  const mMetal = mat(CORES.metal, { metal: 0.5, rugosidade: 0.35 });
+  const g = new THREE.Group(), f = new THREE.Group(); f.scale.setScalar(0.84); g.add(f);
+  // a trama da textura é quase preta: a cor entra bem acima de 1 para o terno ficar grafite, com volume, e não uma silhueta
+  const mTerno = new THREE.MeshStandardMaterial({ color: new THREE.Color(corCorpo).multiplyScalar(50), map: tex.tecido(), metalness: 0, roughness: 0.85 });
+  const mLapela = new THREE.MeshStandardMaterial({ color: new THREE.Color(corCorpo).multiplyScalar(34), map: tex.tecido(), metalness: 0, roughness: 0.5 });
+  const mCamisa = new THREE.MeshStandardMaterial({ color: 0xe6e9ee, roughness: 0.8, metalness: 0 });
+  const mGravata = new THREE.MeshStandardMaterial({ color: 0x8e1b1b, roughness: 0.6, metalness: 0 });
+  const mCouro = new THREE.MeshStandardMaterial({ color: 0x151517, roughness: 0.32, metalness: 0.1 });
+  const mBorracha = new THREE.MeshStandardMaterial({ color: 0x0e0f10, roughness: 0.8, metalness: 0 });
+  const mAco = mat(0x3a3f48, { metal: 0.6, rugosidade: 0.4 });
+  const mCarcaca = mat(0x6e747d, { metal: 0.35, rugosidade: 0.45 });      // carcaça pintada, cinza-chumbo
+  const mClaro = mat(0xaab0b8, { metal: 0.7, rugosidade: 0.35 });
+  const mVidro = new THREE.MeshStandardMaterial({ color: 0x06090d, roughness: 0.05, metalness: 0.9 });
   const mLuz = mat(corLuz, { brilho: true });
+  const deitado = o => { o.rotation.x = Math.PI / 2; return o; };
 
-  const pernaE = malha(cap(0.1, 0.42), mCorpo, -0.13, 0.33, 0);
-  const pernaD = malha(cap(0.1, 0.42), mCorpo, 0.13, 0.33, 0);
-  const peE = malha(caixaRedonda(0.18, 0.1, 0.28, 0.04), mMetal, -0.13, 0.05, -0.04);
-  const peD = malha(caixaRedonda(0.18, 0.1, 0.28, 0.04), mMetal, 0.13, 0.05, -0.04);
-  const tronco = malha(cap(0.24, 0.32, 8), mCorpo, 0, 0.86, 0);
-  tronco.scale.z = 0.75;
-  const peito = malha(caixaRedonda(0.34, 0.3, 0.12, 0.05), mMetal, 0, 0.92, -0.14);
-  const nucleo = malha(cil(0.06, 0.06, 0.03, 12), mLuz, 0, 0.93, -0.21); nucleo.rotation.x = Math.PI / 2;
-  const gravata = malha(caixaRedonda(0.07, 0.2, 0.03, 0.015), mat(0xb02020), 0, 0.98, -0.205);
-  const braçoE = new THREE.Group(); braçoE.position.set(-0.32, 1.08, 0);
-  braçoE.add(malha(cap(0.08, 0.38), mCorpo, 0, -0.24, 0));
-  braçoE.add(malha(esf(0.09, 8), mMetal, 0, -0.5, 0));
-  const braçoD = new THREE.Group(); braçoD.position.set(0.32, 1.08, 0);
-  braçoD.add(malha(cap(0.08, 0.38), mCorpo, 0, -0.24, 0));
-  braçoD.add(malha(esf(0.09, 8), mMetal, 0, -0.5, 0));
-  const pescoco = malha(cil(0.07, 0.09, 0.12, 8), mMetal, 0, 1.18, 0);
+  // pernas: coxa presa no quadril e canela presa no joelho (as duas dobram ao andar)
+  const perna = lado => {
+    const q = new THREE.Group(); q.position.set(0.108 * lado, 0.93, 0);
+    q.add(coneEntre(V(0, 0.03, 0), V(0, -0.43, 0), 0.106, 0.082, mTerno, 12, 0.95));
+    const j = new THREE.Group(); j.position.set(0, -0.43, 0); q.add(j);
+    j.add(malha(esf(0.082, 10), mTerno));
+    j.add(coneEntre(V(0, 0, 0), V(0, -0.41, 0), 0.08, 0.066, mTerno, 12, 0.95));
+    j.add(malha(caixaRedonda(0.115, 0.08, 0.28, 0.037), mCouro, 0, -0.452, -0.055));      // sapato
+    j.add(malha(caixaRedonda(0.1, 0.03, 0.09, 0.012), mBorracha, 0, -0.485, 0.045));         // salto
+    f.add(q);
+    return { q, j };
+  };
+  const pe = perna(-1), pd = perna(1);
 
-  // cabeça de câmera
-  const cabeca = new THREE.Group(); cabeca.position.set(0, 1.38, 0);
-  cabeca.add(malha(caixaRedonda(0.44, 0.32, 0.38, 0.07), mMetal));
-  const lente = malha(cil(0.13, 0.15, 0.2, 16), mat(0x111317, { metal: 0.6, rugosidade: 0.2 }), 0, 0, -0.27);
-  lente.rotation.x = Math.PI / 2; cabeca.add(lente);
-  const vidro = malha(cil(0.095, 0.095, 0.02, 16), mLuz, 0, 0, -0.375); vidro.rotation.x = Math.PI / 2; cabeca.add(vidro);
-  const anel = malha(new THREE.TorusGeometry(0.135, 0.018, 6, 20), mLuz, 0, 0, -0.33); cabeca.add(anel);
-  cabeca.add(malha(esf(0.035, 8), mat(CORES.vermelho, { brilho: true }), 0.15, 0.13, -0.15));
-  cabeca.add(malha(caixaRedonda(0.16, 0.08, 0.22, 0.03), mMetal, -0.05, 0.2, 0.02));
+  // quadril e paletó (torneado e achatado: ombro largo, cintura mais fina, barra cobrindo o quadril)
+  f.add(malha(caixaRedonda(0.36, 0.2, 0.22, 0.07), mTerno, 0, 0.95, 0));
+  const perfilT = [[0.205, 0.85], [0.212, 0.95], [0.192, 1.08], [0.214, 1.24], [0.236, 1.36], [0.224, 1.44], [0.14, 1.495], [0.06, 1.51], [0, 1.51]].map(([r, y]) => new THREE.Vector2(r, y));
+  const tronco = new THREE.Mesh(new THREE.LatheGeometry(perfilT, 22), mTerno); tronco.scale.z = 0.62; f.add(tronco);
+  // camisa, lapelas, gravata, colarinho e botões
+  const peitilho = malha(esf(1, 14), mCamisa, 0, 1.365, -0.118); peitilho.scale.set(0.08, 0.15, 0.03); f.add(peitilho);
+  for (const lado of [-1, 1]) {
+    const lapela = malha(caixaRedonda(0.078, 0.27, 0.018, 0.008, 2), mLapela, 0.068 * lado, 1.325, -0.146); lapela.rotation.set(-0.06, 0, -0.3 * lado); f.add(lapela);
+  }
+  f.add(malha(caixaRedonda(0.046, 0.04, 0.03, 0.012, 2), mGravata, 0, 1.462, -0.136));
+  const gravata = malha(caixaRedonda(0.05, 0.2, 0.012, 0.005, 2), mGravata, 0, 1.35, -0.153); gravata.rotation.x = -0.05; f.add(gravata);
+  f.add(malha(cil(0.07, 0.076, 0.05, 14), mCamisa, 0, 1.512, 0));
+  f.add(malha(esf(0.012, 8), mCouro, 0, 1.15, -0.127), malha(esf(0.012, 8), mCouro, 0, 1.07, -0.121));
+  f.add(malha(caixaRedonda(0.07, 0.012, 0.012, 0.004, 1), mCamisa, 0.125, 1.33, -0.139));                 // lenço no bolso
 
-  g.add(pernaE, pernaD, peE, peD, tronco, peito, nucleo, gravata, braçoE, braçoD, pescoco, cabeca);
-  g.userData = { pernaE, pernaD, braçoE, braçoD, cabeca };
+  // pescoço: haste e junta de esfera do suporte da câmera
+  f.add(malha(cil(0.03, 0.036, 0.09, 10), mAco, 0, 1.565, 0));
+  f.add(malha(esf(0.048, 12), mClaro, 0, 1.625, 0));
+
+  // cabeça: câmera de segurança
+  const cabeca = new THREE.Group(); cabeca.position.set(0, 1.625, 0); cabeca.scale.setScalar(1.2);
+  cabeca.add(malha(caixaRedonda(0.07, 0.08, 0.12, 0.015, 2), mAco, 0, 0.065, 0));                       // suporte
+  cabeca.add(malha(caixaRedonda(0.2, 0.185, 0.44, 0.04, 3), mCarcaca, 0, 0.19, -0.04));                  // carcaça
+  cabeca.add(malha(caixaRedonda(0.236, 0.022, 0.52, 0.01, 2), mClaro, 0, 0.297, -0.085));                // quebra-sol
+  cabeca.add(malha(caixaRedonda(0.17, 0.155, 0.014, 0.02, 2), mCouro, 0, 0.19, -0.262));                 // frente preta
+  cabeca.add(deitado(malha(cil(0.064, 0.07, 0.05, 20), mAco, 0, 0.19, -0.288)));                         // aro da lente
+  cabeca.add(deitado(malha(cil(0.05, 0.05, 0.012, 20), mVidro, 0, 0.19, -0.313)));                       // vidro
+  cabeca.add(malha(new THREE.TorusGeometry(0.057, 0.007, 8, 24), mLuz, 0, 0.19, -0.314));                // anel de luz
+  cabeca.add(malha(esf(0.012, 8), mat(CORES.vermelho, { brilho: true }), 0.064, 0.248, -0.27));          // luz de gravando
+  for (const lado of [-1, 1]) for (const z of [-0.2, 0.12]) { const p = malha(cil(0.012, 0.012, 0.008, 8), mClaro, 0.101 * lado, 0.19, z); p.rotation.z = Math.PI / 2; cabeca.add(p); }
+  cabeca.add(deitado(malha(cil(0.03, 0.034, 0.04, 12), mAco, 0, 0.17, 0.195)));                          // saída do cabo
+  const curva = new THREE.CatmullRomCurve3([V(0, 0.17, 0.2), V(0, 0.12, 0.275), V(0, 0.0, 0.25), V(0, -0.1, 0.14), V(0, -0.13, 0.07)]);
+  cabeca.add(new THREE.Mesh(new THREE.TubeGeometry(curva, 14, 0.012, 6), mBorracha));                    // cabo até a gola
+  f.add(cabeca);
+
+  g.userData = { pernaE: pe.q, pernaD: pd.q, joelhoE: pe.j, joelhoD: pd.j, cabeca, fig: f, mat: { terno: mTerno, camisa: mCamisa } };
   return g;
 }
 
 // Braços dobrados no cotovelo segurando uma arma com as duas mãos (aliado).
 // Cada braço vai do ombro até o ponto de pegada; o cotovelo é calculado para o braço nunca atravessar
-// o corpo nem a arma. A mão fica do lado de fora da peça, em cor clara, para se destacar.
-function bracoAte(g, ombro, mao, a, b, polo, mManga, mJunta, mLuva) {
+// o corpo nem a arma. Punho branco da camisa e luva cor de areia do lado de fora da peça, para se destacar.
+function bracoAte(g, ombro, mao, a, b, polo, M) {
   const dir = new THREE.Vector3().subVectors(mao, ombro);
   const d = Math.min(dir.length(), a + b - 0.002); dir.normalize();
   const x = (a * a - b * b + d * d) / (2 * d), h = Math.sqrt(Math.max(0, a * a - x * x));
   const p = polo.clone().addScaledVector(dir, -polo.dot(dir)).normalize();
   const cot = ombro.clone().addScaledVector(dir, x).addScaledVector(p, h);
-  const pulso = cot.clone().lerp(mao, 0.86);
-  g.add(malha(esf(0.082, 10), mManga, ombro.x, ombro.y, ombro.z));
-  g.add(capEntre(ombro, cot, 0.075, mManga, 8));
-  g.add(malha(esf(0.066, 10), mManga, cot.x, cot.y, cot.z));
-  g.add(capEntre(cot, pulso, 0.062, mManga, 8));
-  g.add(malha(esf(0.066, 8), mLuva, mao.x, mao.y, mao.z));
+  const pulso = cot.clone().lerp(mao, 0.76), luva = cot.clone().lerp(mao, 0.86);
+  g.add(malha(esf(0.09, 12), M.terno, ombro.x, ombro.y, ombro.z));
+  g.add(coneEntre(ombro, cot, 0.084, 0.067, M.terno, 12, 1));
+  g.add(malha(esf(0.067, 10), M.terno, cot.x, cot.y, cot.z));
+  g.add(coneEntre(cot, pulso, 0.065, 0.052, M.terno, 12, 1));
+  g.add(coneEntre(pulso, luva, 0.047, 0.044, M.camisa, 12, 1));
+  g.add(capEntre(luva, mao, 0.041, M.luva, 10));
+  const punho = malha(esf(0.05, 12), M.luva, mao.x, mao.y, mao.z); punho.scale.set(0.82, 1.05, 1.25); g.add(punho);
+  for (let i = 0; i < 4; i++) g.add(malha(esf(0.017, 6), M.luva, mao.x, mao.y - 0.038, mao.z - 0.042 + i * 0.027));      // dedos fechados por baixo da peça
 }
-export function armarAliado(g, corCorpo) {
+export function armarAliado(g) {
   const u = g.userData;
-  u.braçoE.visible = false; u.braçoD.visible = false;
-  const conj = new THREE.Group(); g.add(conj);
-  const mManga = new THREE.MeshStandardMaterial({ color: new THREE.Color(corCorpo).multiplyScalar(4.2), map: tex.tecido(), metalness: 0, roughness: 0.92 });
-  const mJunta = mat(CORES.metalClaro, { metal: 0.5, rugosidade: 0.4 });
-  const mLuva = new THREE.MeshStandardMaterial({ color: 0xb39a6c, roughness: 0.95, metalness: 0 });
-  // escopeta debaixo do braço direito, apontando para a frente e um pouco para dentro
+  const conj = new THREE.Group(); u.fig.add(conj);
+  const M = { terno: u.mat.terno, camisa: u.mat.camisa, luva: new THREE.MeshStandardMaterial({ color: 0xb39a6c, map: tex.trama(), roughness: 0.95, metalness: 0 }) };
+  // escopeta na altura do peito, apontando para a frente e um pouco para dentro
   const esc = criarEscopeta(); esc.scale.setScalar(0.8);
-  const giro = 0.35, base = V(0.19, 1.0, -0.25);
+  const giro = 0.3, base = V(0.15, 1.17, -0.27);
   esc.position.copy(base); esc.rotation.y = giro; conj.add(esc);
   const naArma = (x, y, z) => V(base.x + (x * Math.cos(giro) + z * Math.sin(giro)) * 0.8, base.y + y * 0.8, base.z + (-x * Math.sin(giro) + z * Math.cos(giro)) * 0.8);
-  const maoD = naArma(0.075, -0.07, 0.0);        // mão direita por fora da coronha, perto do gatilho
-  const maoE = naArma(-0.085, -0.09, -0.35);     // mão esquerda por fora da bomba
-  bracoAte(conj, V(0.32, 1.08, 0), maoD, 0.3, 0.3, V(0.6, -0.5, 0.6), mManga, mJunta, mLuva);
-  bracoAte(conj, V(-0.32, 1.08, 0), maoE, 0.36, 0.38, V(-0.5, -0.85, 0.1), mManga, mJunta, mLuva);
+  const maoD = naArma(0.07, -0.04, 0.12);        // mão direita por fora do punho da coronha, perto do gatilho
+  const maoE = naArma(-0.078, -0.045, -0.36);    // mão esquerda por fora da bomba
+  bracoAte(conj, V(0.252, 1.42, 0), maoD, 0.3, 0.3, V(0.6, -0.5, 0.6), M);
+  bracoAte(conj, V(-0.252, 1.42, 0), maoE, 0.34, 0.34, V(-0.5, -0.85, 0.1), M);
   u.conjunto = conj;
-  u.boca = naArma(0, 0, -0.72);
+  u.boca = naArma(0, 0.012, -0.72);
   return conj;
 }
 
+// Escopeta de bomba: cano e tubo do carregador em aço, caixa da culatra, bomba e coronha de madeira.
+let _matEscopeta = null;
 export function criarEscopeta() {
   const g = new THREE.Group();
-  const mMetal = mat(0x1b1d21, { metal: 0.6, rugosidade: 0.3 });
-  const mMad = mat(CORES.madeira, { metal: 0, rugosidade: 0.7 });
-  const cano = malha(cil(0.03, 0.03, 0.7, 8), mMetal, 0, 0, -0.35); cano.rotation.x = Math.PI / 2;
-  const cano2 = malha(cil(0.025, 0.025, 0.55, 8), mMetal, 0, -0.05, -0.3); cano2.rotation.x = Math.PI / 2;
-  const coronha = malha(caixaRedonda(0.07, 0.12, 0.32, 0.03), mMad, 0, -0.04, 0.12);
-  const bomba = malha(caixaRedonda(0.08, 0.08, 0.18, 0.03), mMad, 0, -0.06, -0.35);
-  g.add(cano, cano2, coronha, bomba);
+  if (!_matEscopeta) _matEscopeta = { aco: mat(0x33373e, { metal: 0.6, rugosidade: 0.38 }), mad: new THREE.MeshStandardMaterial({ map: tex.madeira(), metalness: 0, roughness: 0.45 }), preto: new THREE.MeshStandardMaterial({ color: 0x101112, roughness: 0.85, metalness: 0 }) };
+  const { aco, mad, preto } = _matEscopeta;
+  const deitado = o => { o.rotation.x = Math.PI / 2; return o; };
+  g.add(deitado(malha(cil(0.016, 0.016, 0.62, 10), aco, 0, 0.012, -0.41)));                    // cano
+  g.add(deitado(malha(cil(0.015, 0.015, 0.5, 10), aco, 0, -0.024, -0.35)));                    // tubo do carregador
+  g.add(malha(caixaRedonda(0.03, 0.05, 0.02, 0.006, 2), aco, 0, -0.006, -0.59));                // braçadeira
+  g.add(malha(esf(0.006, 6), aco, 0, 0.032, -0.705));                                           // massa de mira
+  g.add(malha(caixaRedonda(0.046, 0.076, 0.22, 0.012, 2), aco, 0, -0.006, 0.0));                // caixa da culatra
+  g.add(malha(caixaRedonda(0.006, 0.026, 0.07, 0.003, 1), preto, 0.022, 0.004, -0.02));         // janela de ejeção
+  g.add(deitado(malha(cil(0.031, 0.031, 0.17, 12), mad, 0, -0.024, -0.36)));                    // bomba
+  for (let i = 0; i < 5; i++) g.add(malha(new THREE.TorusGeometry(0.0315, 0.003, 5, 14), preto, 0, -0.024, -0.42 + i * 0.03));
+  const guarda = malha(new THREE.TorusGeometry(0.026, 0.004, 5, 12, Math.PI), aco, 0, -0.044, 0.06); guarda.rotation.set(Math.PI, Math.PI / 2, 0); g.add(guarda);
+  g.add(malha(caixaRedonda(0.006, 0.022, 0.008, 0.002, 1), aco, 0, -0.052, 0.055));             // gatilho
+  const punho = malha(caixaRedonda(0.038, 0.062, 0.12, 0.016, 2), mad, 0, -0.03, 0.15); punho.rotation.x = -0.25; g.add(punho);
+  const coronha = malha(caixaRedonda(0.042, 0.105, 0.28, 0.02, 2), mad, 0, -0.062, 0.31); coronha.rotation.x = -0.16; g.add(coronha);
+  const soleira = malha(caixaRedonda(0.044, 0.11, 0.02, 0.008, 2), preto, 0, -0.085, 0.452); soleira.rotation.x = -0.16; g.add(soleira);
   return g;
 }
 

@@ -265,8 +265,8 @@ function montarFase(n) {
   tanque.pos.set(D.tanque.x, 0, D.tanque.z); tg.rotation.y = tanque.rumo;
 
   // aliado com escopeta
-  const ag = criarCameraman(0xffc04a, 0x2d3b52);
-  armarAliado(ag, 0x2d3b52);      // braços dobrados segurando a escopeta com as duas mãos
+  const ag = criarCameraman(0xffc04a, 0x3a3c42);
+  armarAliado(ag);                // braços dobrados segurando a escopeta com as duas mãos
   cena.add(ag); sombra(ag); criarBlob(ag, 0.5);
   aliado = { g: ag, pos: ag.position, yaw: 0, espera: 1, idx: 0, anim: 0, clarao: 0 };
 
@@ -1299,7 +1299,7 @@ function atualizarAliado(dt) {
     if (a.espera <= 0) {
       a.espera = BASE.intervaloAliado * (0.85 + Math.random() * 0.3);
       tocar.escopeta(distJog);
-      const boca = tmpV.set(a.pos.x - Math.sin(a.yaw) * 0.9, 1.0, a.pos.z - Math.cos(a.yaw) * 0.9);
+      const boca = tmpV.set(a.pos.x - Math.sin(a.yaw) * 0.8, 0.99, a.pos.z - Math.cos(a.yaw) * 0.8);
       const centro = alvo.tipo === 'chefe' ? tmpV2.set(alvo.pos.x, alvo.pos.y + alvo.meio, alvo.pos.z) : tmpV2.copy(alvo.pos);
       for (let i = 0; i < 3; i++) traco(boca, new THREE.Vector3(centro.x + (Math.random() - 0.5) * 1.2, centro.y + (Math.random() - 0.5) * 1.2, centro.z + (Math.random() - 0.5) * 1.2), 0xffb060);
       a.clarao = 0.12;
@@ -1310,6 +1310,9 @@ function atualizarAliado(dt) {
   const u = a.g.userData;
   u.pernaE.rotation.x = andando ? Math.sin(a.anim) * 0.5 : 0;
   u.pernaD.rotation.x = andando ? -Math.sin(a.anim) * 0.5 : 0;
+  // o joelho dobra quando a perna vem de trás para a frente
+  u.joelhoE.rotation.x = andando ? -(0.12 + 0.6 * Math.max(0, Math.cos(a.anim))) : 0;
+  u.joelhoD.rotation.x = andando ? -(0.12 + 0.6 * Math.max(0, -Math.cos(a.anim))) : 0;
   a.g.rotation.y += ((a.yaw - a.g.rotation.y + Math.PI * 3) % (Math.PI * 2) - Math.PI) * Math.min(1, dt * 8);
   a.g.position.y = andando ? Math.abs(Math.sin(a.anim)) * 0.05 : 0;
   a.clarao = Math.max(0, a.clarao - dt);
