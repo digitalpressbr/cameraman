@@ -13,7 +13,7 @@ export const entrada = {
 const teclas = new Set();
 let joy = null;                // { id, cx, cy, x, y }
 let olhar = null;              // { id, x, y }
-let tiroId = null, tiroX = 0, tiroY = 0;
+let tiroId = null, soltarTiros = () => {};
 let raioJoy = 60;
 let el = {};
 
@@ -90,27 +90,38 @@ export function montarControles(dom) {
   zonaOlhar.addEventListener('pointercancel', soltarOlhar);
   zonaOlhar.addEventListener('lostpointercapture', soltarOlhar);
 
-  // ---- botão de tiro: segurar = rajada; arrastar o dedo em cima dele também mira
-  btAtirar.addEventListener('pointerdown', e => {
-    if (!entrada.ativo) return;
-    e.preventDefault(); e.stopPropagation();
-    try { btAtirar.setPointerCapture(e.pointerId); } catch (_) {}
-    tiroId = e.pointerId; tiroX = e.clientX; tiroY = e.clientY;
-    entrada.atirando = true; btAtirar.classList.add('apertado');
-  });
-  btAtirar.addEventListener('pointermove', e => {
-    if (e.pointerId !== tiroId) return;
-    e.preventDefault();
-    entrada.olharX += (e.clientX - tiroX) * 0.8; entrada.olharY += (e.clientY - tiroY) * 0.8;
-    tiroX = e.clientX; tiroY = e.clientY;
-  });
-  const soltarTiro = e => {
-    if (e.pointerId !== tiroId) return;
-    tiroId = null; entrada.atirando = false; btAtirar.classList.remove('apertado');
+  // ---- botões de tiro, como nos jogos de tiro de celular:
+  //  • ATIRAR (direita): segurar = rajada; SEM SOLTAR, arrastar o dedo move a mira (o mesmo dedo atira e mira);
+  //  • tiro da esquerda: atira com o polegar esquerdo enquanto o direito fica livre para mirar.
+  const tiros = new Map();                      // dedo -> { x, y, mira }
+  const botaoTiro = (bt, mira) => {
+    if (!bt) return;
+    bt.addEventListener('pointerdown', e => {
+      if (!entrada.ativo) return;
+      e.preventDefault(); e.stopPropagation();
+      if (e.pointerType !== 'mouse') entrada.usouToque = true;
+      try { bt.setPointerCapture(e.pointerId); } catch (_) {}
+      tiros.set(e.pointerId, { x: e.clientX, y: e.clientY, mira, bt });
+      tiroId = e.pointerId; entrada.atirando = true; bt.classList.add('apertado');
+    });
+    bt.addEventListener('pointermove', e => {
+      const t = tiros.get(e.pointerId); if (!t) return;
+      e.preventDefault();
+      if (t.mira) { entrada.olharX += e.clientX - t.x; entrada.olharY += e.clientY - t.y; }
+      t.x = e.clientX; t.y = e.clientY;
+    });
+    const soltar = e => {
+      const t = tiros.get(e.pointerId); if (!t) return;
+      tiros.delete(e.pointerId); t.bt.classList.remove('apertado');
+      if (tiros.size === 0) { tiroId = null; entrada.atirando = false; }
+    };
+    bt.addEventListener('pointerup', soltar);
+    bt.addEventListener('pointercancel', soltar);
+    bt.addEventListener('lostpointercapture', soltar);
   };
-  btAtirar.addEventListener('pointerup', soltarTiro);
-  btAtirar.addEventListener('pointercancel', soltarTiro);
-  btAtirar.addEventListener('lostpointercapture', soltarTiro);
+  botaoTiro(btAtirar, true);
+  botaoTiro(dom.btAtirarE, false);
+  soltarTiros = () => { for (const t of tiros.values()) t.bt.classList.remove('apertado'); tiros.clear(); };
 
   // ---- botões de toque simples
   const pulso = (bt, campo) => {
@@ -175,9 +186,8 @@ export function lerMovimento() {
 }
 
 export function soltarTudo() {
-  joy = null; olhar = null; tiroId = null;
+  joy = null; olhar = null; tiroId = null; soltarTiros();
   entrada.atirando = false; entrada.golpe = false; entrada.acao = false; entrada.pausa = false;
   entrada.olharX = 0; entrada.olharY = 0;
   if (el.base) el.base.classList.remove('visivel');
-  if (el.btAtirar) el.btAtirar.classList.remove('apertado');
 }

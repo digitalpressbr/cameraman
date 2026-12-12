@@ -1,7 +1,7 @@
 // Guarda o jogo no aparelho para abrir sem internet. Arquivo gerado por montar_sw.py: não editar à mão.
 // Cada versão publicada tem um código novo; o aparelho baixa tudo de novo, troca de uma vez e o jogo recarrega.
-const CACHE = 'cameraman-v0.3.0-e85e4d14';
-const ARQUIVOS = ['./', './index.html', './manifest.webmanifest', './css/jogo.css', './js/config.js', './js/controles.js', './js/instalar.js', './js/jogo.js', './js/modelos.js', './js/mundo.js', './js/salvar.js', './js/som.js', './vendor/three.core.min.js', './vendor/three.module.min.js', './img/digitalpress.png', './img/icone-192.png', './img/icone-512.png', './img/icone-mascara.png'];
+const CACHE = 'cameraman-v0.4.0-347fc271';
+const ARQUIVOS = ['./', './index.html', './manifest.webmanifest', './css/jogo.css', './js/config.js', './js/controles.js', './js/instalar.js', './js/jogo.js', './js/modelos.js', './js/mundo.js', './js/realista.js', './js/salvar.js', './js/som.js', './js/texturas.js', './vendor/three.core.min.js', './vendor/three.module.min.js', './img/digitalpress.png', './img/icone-192.png', './img/icone-512.png', './img/icone-mascara.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARQUIVOS.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });

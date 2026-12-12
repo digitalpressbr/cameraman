@@ -192,3 +192,28 @@ body.jogando #versao { display: none; }
 #btSemInstalar { border: 0; background: none; color: #fff; text-decoration: underline; font-weight: 600; font-size: clamp(15px, 3vmin, 20px); margin-top: 2.6vmin; opacity: 0.85; }
 .assinaturaInst { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 3vmin 0 0; font-size: clamp(13px, 2.6vmin, 17px); opacity: 0.9; }
 .assinaturaInst img { width: clamp(28px, 6vmin, 40px); height: clamp(28px, 6vmin, 40px); border-radius: 50%; }
+
+/* ---------------- versão 0.4: tiro também na esquerda (atira com um polegar e mira com o outro) */
+#btAtirarE { left: calc(var(--sa-l) + 2.5vw); bottom: calc(var(--sa-b) + 46vh); width: calc(var(--u) * 10.5); height: calc(var(--u) * 10.5);
+  background: radial-gradient(circle at 40% 35%, rgba(255,110,90,0.75), rgba(190,30,30,0.7)); font-size: calc(var(--u) * 1.6); }
+body.noTanque #btAtirarE { bottom: calc(var(--sa-b) + 46vh); }
+
+/* ---------------- jogadores e sair */
+.jogadorAtual b { color: #ffd54f; }
+#btTrocarJogador { border: 0; background: none; color: #bff7ff; text-decoration: underline; font-size: inherit; font-weight: 700; padding: 0 0.4em; }
+#listaJogadores { display: flex; flex-wrap: wrap; gap: 1.2vh 1vw; justify-content: center; margin-bottom: 1.6vh; }
+#listaJogadores button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: calc(var(--u) * 20); padding: 1vh 1.6vw; border-radius: 14px;
+  border: 2px solid rgba(255,255,255,0.5); background: linear-gradient(180deg, #2a4f7a, #183252); box-shadow: 0 4px 0 #0b1a2c; font-size: calc(var(--u) * 2.2); }
+#listaJogadores button span { font-size: 0.62em; font-weight: 600; opacity: 0.9; }
+.linhaNome { display: flex; gap: 1vw; justify-content: center; align-items: stretch; }
+#campoNome { font: inherit; font-size: calc(var(--u) * 2.4); font-weight: 700; padding: 1vh 1.4vw; border-radius: 12px; border: 2px solid #fff; width: calc(var(--u) * 26);
+  background: #fff; color: #14210f; user-select: text; -webkit-user-select: text; touch-action: manipulation; }
+#btEntrarNome { padding: 1vh 2.4vw; border-radius: 12px; border: 2px solid rgba(255,255,255,0.6); background: linear-gradient(180deg, #ff8a3d, #d65516);
+  box-shadow: 0 4px 0 #7a2a06; font-size: calc(var(--u) * 2.4); font-weight: 800; }
+#erroNome { color: #ffb4a0; min-height: 1.2em; }
+#telaInicio .botoes { gap: 1.1vh; }
+#telaInicio .botoes button { padding: 0.9vh 2vw; }
+#telaPausa .botoes { gap: 1.1vh; }
+#telaPausa .botoes button { padding: 0.9vh 2vw; }
+
+#telaNome { z-index: 55; }   /* dá para escrever o nome com o aparelho em pé */

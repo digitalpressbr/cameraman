@@ -7,7 +7,9 @@ import { tocar } from './som.js';
 import { entrada, montarControles, lerMovimento, soltarTudo, tocaTela } from './controles.js';
 import { criarMundo } from './mundo.js';
 import * as instalar from './instalar.js';
-import { criarCameraman, armarAliado, criarDrone, criarTVManRoxo, criarTanque, criarAK, criarMaosAK, criarPunhoFechado, criarPainelTanque, mat, texturaBola } from './modelos.js';
+import { criarCameraman, armarAliado, criarDrone, criarTVManRoxo, criarMaosAK, criarPunhoFechado, mat, texturaBola } from './modelos.js';
+import { criarTanque, criarAK } from './realista.js';
+import { tex } from './texturas.js';
 
 window.__cmIniciado = true;
 const $ = id => document.getElementById(id);
@@ -37,8 +39,8 @@ const NIVEIS = {
 let nivel = 'media', razaoPixel = 1, sombrasLigadas = false;
 
 const qualidade = movel
-  ? { passoArvore: 3.6, faixaArvore: 12, chaoSeg: [44, 100], maxChamas: 40, maxDrones: 4, grama: 750, nuvens: 9, anisotropia: 4 }
-  : { passoArvore: 3.1, faixaArvore: 15, chaoSeg: [64, 140], maxChamas: 60, maxDrones: 5, grama: 1500, nuvens: 12, anisotropia: 8 };
+  ? { passoArvore: 3.8, faixaArvore: 11, chaoSeg: [44, 100], maxChamas: 40, maxDrones: 4, grama: 900, nuvens: 9, anisotropia: 4, planosArvore: 3 }
+  : { passoArvore: 3.0, faixaArvore: 16, chaoSeg: [64, 140], maxChamas: 60, maxDrones: 5, grama: 2400, nuvens: 12, anisotropia: 8, planosArvore: 4 };
 
 const cena = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(72, 1, 0.05, 150);
@@ -46,7 +48,8 @@ camera.rotation.order = 'YXZ';
 const hemi = new THREE.HemisphereLight(0xdcefff, 0x4a5a34, 1.15);
 const sol = new THREE.DirectionalLight(0xfff0d2, 2.6);
 const SOL_DIR = new THREE.Vector3(48, 62, 30).normalize();
-{ const c = sol.shadow.camera; c.left = -32; c.right = 32; c.top = 32; c.bottom = -32; c.near = 1; c.far = 140; }
+{ const c = sol.shadow.camera; c.left = -26; c.right = 26; c.top = 26; c.bottom = -26; c.near = 1; c.far = 140; }
+sol.shadow.autoUpdate = false;            // a sombra é refeita de tantos em tantos quadros (ver o laço): pesa bem menos no celular
 sol.shadow.bias = -0.0006; sol.shadow.normalBias = 0.5;
 // clarão de tiro e de explosão (uma luz só, apagada quase o tempo todo)
 const luzFlash = new THREE.PointLight(0xffd9a0, 0, 28, 1.6);
@@ -75,7 +78,7 @@ function sombra(o) { o.traverse(n => { if (n.isMesh && !n.material.isMeshBasicMa
 function posicionarSol() {
   // a sombra acompanha o jogador, centrada um pouco à frente de onde ele olha
   const fx = -Math.sin(camera.rotation.y), fz = -Math.cos(camera.rotation.y);
-  sol.target.position.set(Math.round((camera.position.x + fx * 14) * 2) / 2, 0, Math.round((camera.position.z + fz * 14) * 2) / 2);
+  sol.target.position.set(Math.round((camera.position.x + fx * 11) * 2) / 2, 0, Math.round((camera.position.z + fz * 11) * 2) / 2);
   sol.position.copy(sol.target.position).addScaledVector(SOL_DIR, 80);
 }
 // manchas escuras no chão para quando as sombras de verdade estão desligadas
@@ -110,7 +113,6 @@ const ak = criarAK(); ak.scale.setScalar(0.68); armaVM.add(ak);
 const maos = criarMaosAK(); ak.add(maos.d, maos.e);          // mãos presas à arma: andam juntas, sem atravessá-la
 const punho = criarPunhoFechado(-1); punho.visible = false; cenaVM.add(punho);   // mão esquerda do golpe
 const luzLado = new THREE.DirectionalLight(0xcfe6ff, 0.7); luzLado.position.set(-2, 0.5, 0.5); cenaVM.add(luzLado);
-const painel = criarPainelTanque(); painel.visible = false; cenaVM.add(painel);
 // cápsulas que saltam da AK a cada tiro
 const capsulas = [];
 {
@@ -321,7 +323,7 @@ function colocarNoCheckpoint() {
 }
 
 // ---------------------------------------------------------------- telas
-const telas = ['telaInicio', 'telaFases', 'telaSom', 'telaPausa', 'telaMelhoria', 'telaProxima', 'telaCarregando'];
+const telas = ['telaInicio', 'telaFases', 'telaSom', 'telaPausa', 'telaMelhoria', 'telaProxima', 'telaCarregando', 'telaNome', 'telaSair'];
 function mostrarTela(id) {
   for (const t of telas) $(t).classList.toggle('oculto', t !== id);
   const jogando = id === null;
@@ -336,10 +338,73 @@ function irParaMenu() {
   if (document.pointerLockElement) document.exitPointerLock();
   som.ambienteDesligar();
   montarFase(1);
+  if (!dados.atual) { abrirNomes(); return; }                  // primeira vez no aparelho: pergunta o nome
+  $('txtJogador').textContent = dados.atual;
+  const emAndamento = dados.partida && FASES[dados.partida.fase - 1] && FASES[dados.partida.fase - 1].implementada ? dados.partida : null;
   $('btContinuar').disabled = !dados.jaJogou;
+  $('btContinuar').textContent = emAndamento ? `Continuar (fase ${emAndamento.fase})` : 'Continuar';
   $('dicaInicio').textContent = movel ? 'Jogue com o aparelho deitado.' : 'No computador: W A S D anda, mouse mira, clique atira, F golpe, E tanque, P pausa.';
   mostrarTela('telaInicio');
   instalar.aoVoltarMenu();
+}
+
+// ---------------- jogadores: cada nome tem o seu progresso guardado no aparelho
+function abrirNomes() {
+  estado = 'menu';
+  const lista = $('listaJogadores'); lista.innerHTML = '';
+  const js = salvar.jogadores(dados);
+  $('tituloJogadores').classList.toggle('oculto', !js.length);
+  for (const j of js) {
+    const b = document.createElement('button'), n = document.createElement('b'), d = document.createElement('span');
+    n.textContent = j.nome; d.textContent = 'fase ' + j.fase + (j.emAndamento ? ' · em andamento' : '');
+    b.append(n, d);
+    b.onclick = () => { tocar.clique(); salvar.entrar(dados, j.nome); irParaMenu(); };
+    lista.appendChild(b);
+  }
+  $('campoNome').value = ''; $('erroNome').textContent = '';
+  $('btVoltarNome').classList.toggle('oculto', !dados.atual);
+  mostrarTela('telaNome');
+}
+$('btEntrarNome').onclick = () => {
+  if (!salvar.entrar(dados, $('campoNome').value)) { $('erroNome').textContent = 'Escreva um nome para jogar.'; return; }
+  tocar.clique(); $('campoNome').blur(); irParaMenu();
+};
+$('campoNome').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('btEntrarNome').click(); } });
+$('btTrocarJogador').onclick = () => { tocar.clique(); abrirNomes(); };
+$('btVoltarNome').onclick = () => { tocar.clique(); irParaMenu(); };
+
+// ---------------- partida em andamento: guardada a cada checkpoint, ao pausar e ao sair
+function salvarPartida() {
+  if (!mundo || !dados.atual || !(estado === 'jogando' || estado === 'morto' || estado === 'pausado')) return;
+  dados.partida = {
+    fase: numFase, cp: jog.cp, chefeCp: jog.chefeCp, vidas: Math.max(1, jog.vidas), municao: jog.municao, balas: jog.balas,
+    caixas: mundo.caixas.map((c, i) => c.ativa ? -1 : i).filter(i => i >= 0),
+    ramo: mundo.ramoFechado.ramo, chefe: chefe.ativo ? chefe.energia : null, quando: Date.now(),
+  };
+  salvar.gravar(dados);
+}
+function aplicarPartida(p) {
+  jog.cp = Math.min(p.cp || 0, D.checkpoints.length - 1); jog.chefeCp = !!p.chefeCp;
+  jog.vidas = Math.max(1, Math.min(BASE.vidasPorFase, p.vidas || 1));
+  jog.municao = p.municao ?? jog.municao; jog.balas = p.balas ?? jog.balas;
+  for (const i of p.caixas || []) { const c = mundo.caixas[i]; if (c) { c.ativa = false; c.g.visible = false; } }
+  const z = (jog.chefeCp ? D.entradaArena : D.checkpoints[jog.cp]).z;
+  for (const o of ondas) if (z < o.gatilhoZ) o.feita = true;            // robôs que já ficaram para trás não voltam
+  mundo.restaurar(p.ramo, z);                                            // árvore que já tinha caído continua caída
+  if (p.chefe != null) { chefe.energia = Math.max(1, p.chefe); chefe.fase2 = chefe.energia < chefe.max * 0.5; }
+  if (jog.cp > 0 || jog.chefeCp) tutorial = null;
+  colocarNoCheckpoint(); atualizarMarcos();
+}
+
+function sairDoJogo() {
+  salvarPartida();
+  estado = 'tela'; entrada.ativo = false; soltarTudo();
+  if (document.pointerLockElement) document.exitPointerLock();
+  som.ambienteDesligar(); som.suspender();
+  $('txtSair').textContent = dados.atual ? `Jogo salvo, ${dados.atual}! Pode fechar o jogo.` : 'Pode fechar o jogo.';
+  mostrarTela('telaSair');
+  try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {}
+  setTimeout(() => { try { window.close(); } catch (e) {} }, 250);       // fecha a janela quando o aparelho deixa
 }
 
 function abrirFases() {
@@ -368,13 +433,15 @@ function abrirFases() {
 }
 function avisoTela(txt) { $('melhoriasAtuais').textContent = txt; }
 
-function comecarFase(n) {
-  som.iniciar(); som.ambienteLigar();
+function comecarFase(n, partida = null) {
+  som.iniciar(); som.retomar(); som.ambienteLigar();
   telaCheia();
   if (!dados.jaJogou) { dados.jaJogou = true; salvar.gravar(dados); }
   montarFase(n);
+  if (partida) aplicarPartida(partida);
   mostrarTela(null);
   estado = 'jogando'; entrada.ativo = true; soltarTudo();
+  salvarPartida();
   $('controles').classList.remove('joyUsado');
   verificarOrientacao();
   if (!movel) dica('Clique na tela para mirar com o mouse.', 4, 'mouse');
@@ -383,6 +450,7 @@ function comecarFase(n) {
 function pausar() {
   if (estado !== 'jogando' && estado !== 'morto') return;
   estado = 'pausado'; entrada.ativo = false; soltarTudo();
+  salvarPartida();
   if (document.pointerLockElement) document.exitPointerLock();
   mostrarTela('telaPausa');
   som.suspender();
@@ -415,6 +483,7 @@ function atualizarBotoesSom() {
   $('volSom').value = Math.round(dados.som.volume * 100);
   $('volMira').value = Math.round(dados.mira * 100);
   $('btGraficos').textContent = NOMES_GRAF[dados.graficos];
+  $('btTiroAuto').textContent = dados.tiroAuto ? 'Tiro automático: ligado' : 'Tiro automático: desligado';
 }
 function trocarSom() {
   dados.som.ligado = !dados.som.ligado; som.configurar(dados.som); salvar.gravar(dados); atualizarBotoesSom();
@@ -423,6 +492,8 @@ function trocarSom() {
 $('btJogar').onclick = () => { tocar.clique(); som.iniciar(); if (!dados.jaJogou) comecarFase(1); else abrirFases(); };
 $('btContinuar').onclick = () => {
   som.iniciar(); tocar.clique();
+  const p = dados.partida;
+  if (p && FASES[p.fase - 1] && FASES[p.fase - 1].implementada) { comecarFase(p.fase, p); return; }   // volta de onde parou
   let n = Math.min(dados.desbloqueada, 10);
   while (n > 1 && !FASES[n - 1].implementada) n--;
   comecarFase(n);
@@ -437,7 +508,7 @@ $('btNova').onclick = () => {
   const b = $('btNova');
   if (b.textContent !== 'Toque de novo para apagar tudo') { b.textContent = 'Toque de novo para apagar tudo'; return; }
   dados = salvar.novaPartida(dados);
-  abrirFases(); avisoTela('Progresso apagado. Nova partida começando da fase 1.');
+  abrirFases(); avisoTela(`Progresso de ${dados.atual} apagado. Nova partida começando da fase 1.`);
 };
 $('btRetomar').onclick = () => { tocar.clique(); retomar(); };
 $('btReiniciar').onclick = () => { tocar.clique(); comecarFase(numFase); };
@@ -447,9 +518,13 @@ $('volMira').onchange = () => { salvar.gravar(dados); tocar.clique(); };
 $('btGraficos').onclick = () => {
   const ordem = ['auto', 'alta', 'media', 'baixa'];
   dados.graficos = ordem[(ordem.indexOf(dados.graficos) + 1) % ordem.length];
-  salvar.gravar(dados); aplicarNivel(nivelDe(dados.graficos)); redimensionar(); atualizarBotoesSom(); tocar.clique();
+  dados.base.auto = null; salvar.gravar(dados); aplicarNivel(nivelDe(dados.graficos)); redimensionar(); atualizarBotoesSom(); tocar.clique();
 };
 $('btMenu').onclick = () => { tocar.clique(); irParaMenu(); };
+$('btSairPausa').onclick = () => { som.retomar(); tocar.clique(); sairDoJogo(); };
+$('btSair').onclick = () => { tocar.clique(); sairDoJogo(); };
+$('btVoltarSair').onclick = () => { som.retomar(); irParaMenu(); };
+$('btTiroAuto').onclick = () => { dados.tiroAuto = !dados.tiroAuto; salvar.gravar(dados); atualizarBotoesSom(); tocar.clique(); };
 $('btProxMenu').onclick = () => { tocar.clique(); irParaMenu(); };
 
 document.addEventListener('visibilitychange', () => { if (document.hidden) pausar(); });
@@ -472,7 +547,7 @@ function aviso(txt, dur = 1.5, pequeno = false) {
 const T = movel ? {
   andar: 'Encoste o dedo no lado ESQUERDO e arraste para andar.',
   olhar: 'Arraste o dedo no lado DIREITO da tela para olhar e mirar.',
-  atirar: 'Segure o botão vermelho ATIRAR. Dá para andar e mirar ao mesmo tempo!',
+  atirar: 'Segure ATIRAR e, sem soltar, arraste o dedo: a mira anda junto. O botão TIRO da esquerda também atira.',
   entrar: 'Este é o tanque! Toque em ENTRAR para pilotar.',
   noTanque: 'Empurre o joystick para o lado que quer ir: o tanque vira e anda. Arraste à direita para mirar o canhão · ATIRAR dispara · SAIR desce.',
   golpe: 'Robô bem perto? O botão GOLPE bate de perto e não gasta munição.',
@@ -579,7 +654,6 @@ function pertoDoTanque() { return !tanque.desativado && Math.hypot(jog.pos.x - t
 function entrarTanque() {
   jog.noTanque = true; tocar.entrar();
   jog.pitch = THREE.MathUtils.clamp(jog.pitch, -0.12, 0.32); tanque.torre = jog.yaw - tanque.rumo; tanque.re = false;
-  tanque.g.userData.torre.visible = false;
   document.body.classList.add('noTanque');
   dica(T.noTanque, 6, 'noTanque');
 }
@@ -611,10 +685,15 @@ function atirarCanhao() {
   jog.balas--; tanque.espera = BASE.intervaloCanhao; jog.recuo = 1.6; jog.tremor = 0.25;
   tocar.canhao();
   direcaoOlhar(dirTiro, jog.yaw, jog.pitch + 0.02);
-  const m = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), mat(0xffd27a, { brilho: true }));
-  m.position.copy(camera.position).addScaledVector(dirTiro, 3.6); m.position.y -= 0.3;
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), mat(0xffd27a, { brilho: true }));
+  // a bala sai da boca do canhão de verdade e vai para onde a mira aponta
+  const ut = tanque.g.userData; tanque.g.updateMatrixWorld(true);
+  ut.cano.localToWorld(m.position.copy(ut.boca));
+  const alvoTiro = tmpV.copy(camera.position).addScaledVector(dirTiro, 45);
+  const vTiro = alvoTiro.sub(m.position).normalize().multiplyScalar(58);
   cena.add(m);
-  projeteis.push({ m, v: dirTiro.clone().multiplyScalar(58), vida: 2.5 });
+  projeteis.push({ m, v: vTiro.clone(), vida: 2.5 });
+  tanque.coice = 1;
   soltarFaiscas(m.position, 8, 0xffc070, 4, 0.7);
   clarao(m.position, 2.2, 0.13);
   for (let i = 0; i < 3; i++) mundo.soltarChama(m.position.x + dirTiro.x * i * 0.6, m.position.y, m.position.z + dirTiro.z * i * 0.6, 1.6 + i * 0.5, 1.1, 'fumaca');
@@ -643,7 +722,7 @@ function atualizarProjeteis(dt) {
 // ---------------------------------------------------------------- inimigos pequenos
 function criarInimigo(x, z) {
   const g = criarDrone();
-  const telaMat = new THREE.MeshBasicMaterial({ color: 0x3cff9a });
+  const telaMat = new THREE.MeshBasicMaterial({ color: 0x3cff9a, map: tex.telaTV() });
   g.userData.tela.material = telaMat;
   g.position.set(x, 5 + Math.random() * 2, z);
   cena.add(g); sombra(g);
@@ -744,7 +823,7 @@ function atualizarChefe(dt) {
   if (c.estado === 'aguardando') {
     if (!naArena) return;
     c.ativo = true; c.estado = 'entrada'; c.t = 2.4; c.g.visible = true;
-    jog.chefeCp = true; atualizarMarcos();
+    jog.chefeCp = true; atualizarMarcos(); salvarPartida();
     $('chefe').classList.remove('oculto'); $('nomeChefe').textContent = c.nome.toUpperCase();
     aviso(c.nome + '!', 2.2);
     dica('Quando a tela dele ficar VERMELHA ele vai avançar: corra para o lado! Depois ele fica tonto.', 7, 'chefe');
@@ -924,7 +1003,7 @@ function perderVida() {
     agendar(2.8, () => { comecarFase(numFase); });
   } else {
     aviso(`Você perdeu uma vida!\nRestam ${jog.vidas}`, 2);
-    agendar(1.9, () => { colocarNoCheckpoint(); estado = 'jogando'; aviso('Vamos de novo!', 1.2, true); });
+    agendar(1.9, () => { colocarNoCheckpoint(); estado = 'jogando'; aviso('Vamos de novo!', 1.2, true); salvarPartida(); });
   }
 }
 
@@ -949,7 +1028,7 @@ function ajudaMira(dt, mexendo) {
   }
   if (!achou) return 1;
   const k = 1 - ma / 0.17;
-  if (mexendo && ma > 0.02) {             // já está em cima do robô: não puxa mais
+  if (mexendo && ma > 0.02) {             // só puxa quando o dedo não está arrastando a mira
     const dx = _alvoMira.x - o.x, dy = _alvoMira.y - o.y, dz = _alvoMira.z - o.z;
     jog.yaw += limite(difAng(Math.atan2(-dx, -dz), jog.yaw), 0.8 * k * dt);
     jog.pitch += limite(Math.atan2(dy, Math.hypot(dx, dz)) - jog.pitch, 0.6 * k * dt);
@@ -982,7 +1061,10 @@ function atualizarJogador(dt) {
   jog.protecao -= dt; jog.batida -= dt;
 
   if (!jog.noTanque) {
-    if (toque) { const f = ajudaMira(dt, forca > 0.1 || entrada.atirando || Math.abs(gx) + Math.abs(gy) > 0.0005); gx *= f; gy *= f; }
+    if (toque) {
+      const arrastando = Math.abs(gx) + Math.abs(gy) > 0.0015;       // quem manda na mira é o dedo: a ajuda só puxa com o dedo parado
+      const f = ajudaMira(dt, !arrastando && (forca > 0.1 || entrada.atirando)); gx *= arrastando ? Math.max(f, 0.8) : f; gy *= arrastando ? Math.max(f, 0.8) : f;
+    }
     jog.yaw -= gx; jog.pitch = THREE.MathUtils.clamp(jog.pitch - gy, -1.2, 1.2);
     jog.balX = limite(jog.balX + gx * 0.5, 0.07); jog.balY = limite(jog.balY + gy * 0.5, 0.05);
     const fx = -Math.sin(jog.yaw), fz = -Math.cos(jog.yaw), rx = Math.cos(jog.yaw), rz = -Math.sin(jog.yaw);
@@ -1004,8 +1086,9 @@ function atualizarJogador(dt) {
     const passoAntes = Math.floor(jog.passo / Math.PI);
     jog.passo += andou * 3.4;
     if (Math.floor(jog.passo / Math.PI) !== passoAntes) tocar.passo(passoAntes);
-    // tiro
-    if (entrada.atirando && jog.esperaTiro <= 0) {
+    // tiro (com o tiro automático ligado, atira sozinho quando a mira está em cima de um robô)
+    const auto = dados.tiroAuto && toque && jog.municao > 0 && jog.esperaTiro <= 0 && !!raio(camera.position, direcaoOlhar(dirTiro, jog.yaw, jog.pitch), 45);
+    if ((entrada.atirando || auto) && jog.esperaTiro <= 0) {
       if (jog.municao > 0) atirarAK();
       else if (jog.esperaClique <= 0) {
         jog.esperaClique = 0.5; tocar.semMunicao();
@@ -1053,7 +1136,8 @@ function atualizarJogador(dt) {
     }
     if (Math.abs(t.vel) > 2 && Math.random() < dt * 9) mundo.soltarChama(t.pos.x + Math.sin(t.rumo) * 2.4 + (Math.random() - 0.5) * 2.6, 0.3, t.pos.z + Math.cos(t.rumo) * 2.4, 1.6, 0.9, 'poeira');
     const treme = Math.abs(t.vel) / vmax;
-    camera.position.set(t.pos.x - Math.sin(jog.yaw) * 0.3, 2.45 + Math.sin(performance.now() * 0.03) * 0.012 * treme, t.pos.z - Math.cos(jog.yaw) * 0.3);
+    // visão do comandante, com a cabeça para fora da escotilha: vê o teto da torre e o canhão de verdade
+    camera.position.set(t.pos.x + Math.sin(jog.yaw) * 0.8, 2.68 + Math.sin(performance.now() * 0.03) * 0.012 * treme, t.pos.z + Math.cos(jog.yaw) * 0.8);
     camera.rotation.set(jog.pitch, jog.yaw, 0);
     sombraJog.visible = false;
   }
@@ -1065,6 +1149,14 @@ function atualizarJogador(dt) {
   // tanque no mundo
   tanque.g.rotation.y = tanque.rumo;
   tanque.g.userData.torre.rotation.y = tanque.torre;
+  {
+    const ut = tanque.g.userData;
+    tanque.coice = Math.max(0, (tanque.coice || 0) - dt * 3.5);
+    ut.cano.rotation.x = jog.noTanque ? jog.pitch : 0;
+    ut.cano.position.z = -1.15 + tanque.coice * 0.28;                       // coice do canhão
+    const giroRoda = tanque.vel * dt / 0.3;
+    if (giroRoda) { for (const r of ut.rodas) r.rotation.x -= giroRoda; ut.esteira.offset.x -= tanque.vel * dt * 1.1; }
+  }
   if (tanque.desativado && Math.random() < dt * 6) mundo.soltarChama(tanque.pos.x, 2, tanque.pos.z, 1.8, 1.4, true);
 
   // caixas de munição: basta passar por cima
@@ -1089,13 +1181,13 @@ function atualizarJogador(dt) {
   // checkpoints
   if (!jog.chefeCp) for (let i = jog.cp + 1; i < D.checkpoints.length; i++) {
     const cp = D.checkpoints[i];
-    if (Math.hypot(cp.x - jog.pos.x, cp.z - jog.pos.z) < 7) { jog.cp = i; atualizarMarcos(); aviso('Checkpoint!', 1.2, true); tocar.checkpoint(); }
+    if (Math.hypot(cp.x - jog.pos.x, cp.z - jog.pos.z) < 7) { jog.cp = i; atualizarMarcos(); aviso('Checkpoint! Jogo salvo.', 1.4, true); tocar.checkpoint(); salvarPartida(); }
   }
 }
 
 function atualizarVM(dt) {
   const noT = jog.noTanque;
-  ak.visible = !noT; painel.visible = noT;
+  ak.visible = !noT;
   jog.recuo = Math.max(0, jog.recuo - dt * 9);
   const ritmo = Math.min(1, Math.hypot(jog.vx, jog.vz) / BASE.velocidadeJogador);
   const bob = -Math.abs(Math.sin(jog.passo)) * 0.012 * ritmo + Math.sin(performance.now() * 0.0018) * 0.002;   // passo + respiração
@@ -1125,10 +1217,6 @@ function atualizarVM(dt) {
   } else {
     punho.visible = false;
     armaVM.rotation.set(0, 0, 0);
-    const vt = tanque.vel / BASE.velocidadeTanque;
-    painel.position.set(0, Math.sin(performance.now() * 0.03) * 0.003 * Math.abs(vt), jog.recuo * 0.08);
-    painel.userData.alavE.rotation.x = -0.4 - vt * 0.35 - entrada.mover.x * 0.2;
-    painel.userData.alavD.rotation.x = -0.4 - vt * 0.35 + entrada.mover.x * 0.2;
   }
 }
 
@@ -1152,7 +1240,7 @@ function atualizarHUD(dt) {
   hudSet('can', jog.balas, v => { $('txtCanhao').textContent = v; $('munCanhao').classList.toggle('zerado', v <= 0); });
   hudSet('noT', jog.noTanque, v => {
     $('munAK').classList.toggle('ativo', !v); $('munCanhao').classList.toggle('ativo', v);
-    $('molduraTanque').classList.toggle('oculto', !v); $('mira').classList.toggle('tanque', v);
+    $('mira').classList.toggle('tanque', v);
   });
   hudSet('rec', jog.noTanque && tanque.espera > 0, v => $('mira').classList.toggle('recarregando', v));
   const mostrarBt = jog.noTanque || pertoDoTanque();
@@ -1169,6 +1257,7 @@ function atualizarHUD(dt) {
 // ---------------------------------------------------------------- vitória e melhoria
 function vitoria() {
   estado = 'vitoria'; entrada.ativo = false; soltarTudo();
+  dados.partida = null; salvar.gravar(dados);          // fase vencida: não há mais partida em andamento
   tocar.vitoria();
   aviso(fase.mensagemFinal || 'VITÓRIA!', fase.mensagemFinal ? 6 : 3);
   $('chefe').classList.add('oculto');
@@ -1216,6 +1305,7 @@ function escolherMelhoria(id) {
 
 // ---------------------------------------------------------------- laço
 let ultimo = performance.now(), quadroN = 0, medT = 0, medN = 0;
+const passoSombra = movel ? 3 : 1;
 function atualizar(dt) {
   for (let i = timers.length - 1; i >= 0; i--) { timers[i].t -= dt; if (timers[i].t <= 0) { const f = timers[i].fn; timers.splice(i, 1); f(); } }
   if (estado === 'jogando') { atualizarJogador(dt); atualizarTutorial(dt); }
@@ -1254,7 +1344,7 @@ function quadro(t) {
   const ativo = estado === 'jogando' || estado === 'morto' || estado === 'vitoria';
   if (!ativo && quadroN % 3) return;      // parado: desenha menos para poupar bateria
   if (flashT > 0) { flashT -= dt; if (flashT <= 0) luzFlash.intensity = 0; }
-  if (sombrasLigadas) posicionarSol();
+  if (sombrasLigadas && quadroN % passoSombra === 0) { posicionarSol(); sol.shadow.needsUpdate = true; }
   for (const b of blobs) {
     b.m.visible = !sombrasLigadas && b.alvo.visible;
     if (b.m.visible) { b.m.position.set(b.alvo.position.x, 0.05, b.alvo.position.z); b.m.scale.setScalar(b.r * Math.max(0.5, 1 - b.alvo.position.y * 0.08)); }
@@ -1265,13 +1355,14 @@ function quadro(t) {
   // qualidade automática: se o aparelho não aguentar, baixa a resolução
   if (estado === 'jogando') {
     medT += dt; medN++;
-    if (medT > 3) {
+    if (medT > 2.5) {
       const fps = medN / medT; medT = 0; medN = 0;
       // no automático: primeiro baixa a resolução, depois desliga as sombras, depois baixa mais um pouco
       if (fps < 42 && dados.graficos === 'auto') {
         if (razaoPixel > 1.05) { razaoPixel = Math.max(1, razaoPixel - 0.3); renderer.setPixelRatio(razaoPixel); redimensionar(); }
         else if (sombrasLigadas) ligarSombras(false);
         else if (razaoPixel > 0.75) { razaoPixel = Math.max(0.75, razaoPixel - 0.15); renderer.setPixelRatio(razaoPixel); redimensionar(); }
+        dados.base.auto = { pixel: razaoPixel, sombras: sombrasLigadas }; salvar.gravar(dados);     // da próxima vez já começa assim
       }
       window.__cmFps = Math.round(fps);
     }
@@ -1281,9 +1372,13 @@ function quadro(t) {
 // ---------------------------------------------------------------- início
 montarControles({
   canvas, zonaJoy: $('zonaJoy'), zonaOlhar: $('zonaOlhar'), base: $('base'), pino: $('pino'),
-  btAtirar: $('btAtirar'), btGolpe: $('btGolpe'), btTanque: $('btTanque'), btPausa: $('btPausa'),
+  btAtirar: $('btAtirar'), btAtirarE: $('btAtirarE'), btGolpe: $('btGolpe'), btTanque: $('btTanque'), btPausa: $('btPausa'),
 });
 aplicarNivel(nivelDe(dados.graficos));
+if (dados.graficos === 'auto' && dados.base.auto) {           // ajuste que o automático já tinha achado para este aparelho
+  razaoPixel = Math.min(razaoPixel, dados.base.auto.pixel || razaoPixel); renderer.setPixelRatio(razaoPixel);
+  if (!dados.base.auto.sombras) ligarSombras(false);
+}
 redimensionar();
 montarFase(1);
 irParaMenu();
@@ -1302,7 +1397,7 @@ window.__cm = {
   avancar(seg, passo = 1 / 60) {
     const n = Math.round(seg / passo);
     for (let i = 0; i < n && estado !== 'menu' && estado !== 'pausado' && estado !== 'tela'; i++) atualizar(passo);
-    posicionarSol(); renderer.clear(); renderer.render(cena, camera); renderer.clearDepth(); renderer.render(cenaVM, camVM);
+    posicionarSol(); sol.shadow.needsUpdate = true; renderer.clear(); renderer.render(cena, camera); renderer.clearDepth(); renderer.render(cenaVM, camVM);
     return estado;
   },
   get nivel() { return nivel; }, get sombras() { return sombrasLigadas; }, get pixel() { return razaoPixel; },

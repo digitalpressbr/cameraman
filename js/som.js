@@ -98,6 +98,8 @@ export const tocar = {
     ruido({ dur: 0.12, f: 950 * p, q: 0.7, vol: 0.6, ecoQtd: 0.25 });
     tom({ f1: 210 * p, f2: 75, dur: 0.09, vol: 0.4, tipo: 'triangle', dist: true });
     tom({ f1: 2100, f2: 1500, dur: 0.02, vol: 0.05, tipo: 'square', inicio: 0.05 });        // ferrolho
+    ruido({ dur: 0.03, f: 2600, q: 3, vol: 0.06, inicio: 0.07 });                           // cápsula saindo
+    ruido({ dur: 0.22, f: 700 * p, q: 0.5, vol: 0.13, tipo: 'lowpass', inicio: 0.11, ecoQtd: 0.5 });   // estampido voltando da mata
   },
   escopeta(d = 0) {
     const v = longe(d), p = var_();

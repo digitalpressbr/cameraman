@@ -48,6 +48,7 @@
   <div id="base"><div id="pino"></div></div>
   <button id="btPausa" class="bt" aria-label="Pausar">II</button>
   <button id="btTanque" class="bt oculto">ENTRAR</button>
+  <button id="btAtirarE" class="bt" aria-label="Atirar com a mão esquerda">TIRO</button>
   <button id="btGolpe" class="bt">GOLPE</button>
   <button id="btAtirar" class="bt">ATIRAR</button>
 </div>
@@ -62,7 +63,9 @@
       <button id="btJogar" class="grande">Jogar</button>
       <button id="btContinuar" class="grande">Continuar</button>
       <button id="btSom">Som e ajustes</button>
+      <button id="btSair">Sair do jogo</button>
     </div>
+    <p class="pequena jogadorAtual">Jogador: <b id="txtJogador"></b> <button id="btTrocarJogador">trocar</button></p>
     <p id="dicaInicio" class="pequena"></p>
   </div>
   <div class="assinatura"><img src="img/digitalpress.png" alt="Digital Press BR"> Desenvolvido por Digital Press BR</div>
@@ -87,6 +90,7 @@
       <button id="btSomLiga">Som: ligado</button>
       <label class="volume">Volume <input id="volSom" type="range" min="0" max="100" value="80"></label>
       <label class="volume">Velocidade da mira <input id="volMira" type="range" min="50" max="200" value="100"></label>
+      <button id="btTiroAuto">Tiro automático: desligado</button>
       <button id="btGraficos">Gráficos: automático</button>
       <p class="pequena">No automático, o jogo escolhe o melhor gráfico que o aparelho aguenta. Se travar, escolha "leve".</p>
       <button id="btVoltarSom" class="grande">Voltar</button>
@@ -102,6 +106,7 @@
       <button id="btReiniciar">Reiniciar a fase</button>
       <button id="btSomPausa">Som e ajustes</button>
       <button id="btMenu">Voltar ao menu</button>
+      <button id="btSairPausa" class="perigo">Sair do jogo</button>
     </div>
   </div>
 </div>
@@ -122,6 +127,30 @@
       <button id="btProxJogar" class="grande">Jogar</button>
       <button id="btProxMenu">Menu</button>
     </div>
+  </div>
+  <div class="assinatura"><img src="img/digitalpress.png" alt="Digital Press BR"> Desenvolvido por Digital Press BR</div>
+</div>
+
+<div id="telaNome" class="tela oculto">
+  <div class="caixaTela">
+    <h2>Quem vai jogar?</h2>
+    <p id="tituloJogadores" class="pequena oculto">Toque no seu nome para continuar de onde parou:</p>
+    <div id="listaJogadores"></div>
+    <div class="linhaNome">
+      <input id="campoNome" type="text" maxlength="14" placeholder="Nome novo" autocomplete="off" autocapitalize="words" enterkeyhint="go">
+      <button id="btEntrarNome">Entrar</button>
+    </div>
+    <p id="erroNome" class="pequena"></p>
+    <p class="pequena">O jogo fica salvo neste aparelho, no nome de cada jogador.</p>
+    <div class="botoes"><button id="btVoltarNome" class="oculto">Voltar</button></div>
+  </div>
+</div>
+
+<div id="telaSair" class="tela oculto">
+  <div class="caixaTela">
+    <h2 id="txtSair">Jogo salvo!</h2>
+    <p class="pequena">Na próxima vez, toque em Continuar para voltar de onde parou.</p>
+    <div class="botoes"><button id="btVoltarSair" class="grande">Voltar ao jogo</button></div>
   </div>
   <div class="assinatura"><img src="img/digitalpress.png" alt="Digital Press BR"> Desenvolvido por Digital Press BR</div>
 </div>

@@ -1,5 +1,6 @@
 // Modelos próprios feitos com formas geométricas arredondadas (nada baixado da internet).
 import * as THREE from 'three';
+import { tex } from './texturas.js';
 
 const cacheMat = new Map();
 export function mat(cor, opc = {}) {
@@ -9,8 +10,10 @@ export function mat(cor, opc = {}) {
   if (opc.brilho) {
     m = new THREE.MeshBasicMaterial({ color: cor, transparent: !!opc.transparente, opacity: opc.opacidade ?? 1, depthWrite: !opc.transparente, blending: opc.aditivo ? THREE.AdditiveBlending : THREE.NormalBlending, side: opc.dupla ? THREE.DoubleSide : THREE.FrontSide, fog: opc.fog ?? true });
   } else {
+    // metal de verdade: riscos de uso, mais reflexo do céu
+    const metalico = (opc.metal ?? 0.3) >= 0.45;
     m = new THREE.MeshStandardMaterial({
-      color: cor, roughness: opc.rugosidade ?? 0.5, metalness: opc.metal ?? 0.3,
+      color: cor, roughness: opc.rugosidade ?? 0.5, metalness: metalico ? Math.max(0.8, opc.metal) : (opc.metal ?? 0.3), map: metalico ? tex.riscos() : null,
       flatShading: !!opc.facetado, emissive: opc.emissivo ?? 0x000000, emissiveIntensity: opc.emissivoForca ?? 1,
     });
   }
@@ -147,8 +150,8 @@ export function criarDrone() {
   const corpo = malha(caixaRedonda(0.62, 0.46, 0.4, 0.09), mMetal);
   const tela = malha(new THREE.PlaneGeometry(0.46, 0.32), mat(0x3cff9a, { brilho: true }), 0, 0, -0.205);
   tela.rotation.y = Math.PI;
-  const olhoE = malha(new THREE.PlaneGeometry(0.1, 0.06), mat(0x0a2a18, { brilho: true }), -0.1, 0.03, -0.21); olhoE.rotation.y = Math.PI;
-  const olhoD = olhoE.clone(); olhoD.position.x = 0.1;
+  const olhoE = malha(cil(0.05, 0.06, 0.05, 12), mat(0x101216, { metal: 0.7, rugosidade: 0.25 }), 0, -0.01, -0.215); olhoE.rotation.x = Math.PI / 2;      // lente
+  const olhoD = malha(cil(0.03, 0.03, 0.012, 10), mat(0xff3030, { brilho: true }), 0, -0.01, -0.245); olhoD.rotation.x = Math.PI / 2;
   const antena = malha(cil(0.012, 0.012, 0.22, 5), mMetal, 0.12, 0.33, 0);
   const ponta = malha(esf(0.035, 6), mat(CORES.vermelho, { brilho: true }), 0.12, 0.45, 0);
   const anel = malha(new THREE.TorusGeometry(0.2, 0.04, 6, 16), mat(CORES.laranja, { brilho: true }), 0, -0.3, 0);
@@ -260,60 +263,6 @@ export function criarTVManRoxo() {
   return g;
 }
 
-// ---------------- Tanque
-export function criarTanque() {
-  const g = new THREE.Group();
-  const mOliva = mat(CORES.oliva, { metal: 0.35, rugosidade: 0.55 });
-  const mOlivaE = mat(CORES.olivaEscuro, { metal: 0.35, rugosidade: 0.6 });
-  const mEst = mat(CORES.esteira, { metal: 0.2, rugosidade: 0.8 });
-  const mRoda = mat(0x3a3d42, { metal: 0.5, rugosidade: 0.4 });
-
-  const casco = malha(caixaRedonda(2.5, 0.8, 4.4, 0.2), mOliva, 0, 0.95, 0);
-  const frente = malha(caixaRedonda(2.4, 0.5, 1.0, 0.18), mOlivaE, 0, 0.85, -2.1); frente.rotation.x = -0.35;
-  g.add(casco, frente);
-  for (const lado of [-1, 1]) {
-    const est = malha(caixaRedonda(0.62, 0.75, 4.8, 0.3), mEst, 1.45 * lado, 0.45, 0);
-    g.add(est);
-    for (let i = 0; i < 5; i++) {
-      const r = malha(cil(0.26, 0.26, 0.1, 12), mRoda, 1.8 * lado, 0.42, -1.7 + i * 0.85); r.rotation.z = Math.PI / 2; g.add(r);
-    }
-    g.add(malha(caixaRedonda(0.7, 0.08, 4.6, 0.03), mOlivaE, 1.45 * lado, 0.86, 0));
-  }
-  const torre = new THREE.Group(); torre.position.set(0, 1.4, 0.3); g.add(torre);
-  const domo = malha(esf(0.95, 14), mOliva, 0, 0.1, 0); domo.scale.set(1.15, 0.55, 1.25);
-  const escotilha = malha(cil(0.35, 0.35, 0.1, 12), mOlivaE, 0.25, 0.6, 0.2);
-  const cano = malha(cil(0.12, 0.14, 2.8, 10), mOlivaE, 0, 0.25, -1.9); cano.rotation.x = Math.PI / 2;
-  const boca = malha(cil(0.18, 0.18, 0.3, 10), mEst, 0, 0.25, -3.25); boca.rotation.x = Math.PI / 2;
-  torre.add(domo, escotilha, cano, boca);
-  const luz = malha(esf(0.08, 6), mat(0xffe27a, { brilho: true }), 0.9, 1.15, -2.15);
-  const luz2 = luz.clone(); luz2.position.x = -0.9;
-  g.add(luz, luz2);
-  g.userData = { torre, casco };
-  return g;
-}
-
-// ---------------- Arma e mãos em primeira pessoa
-export function criarAK() {
-  const g = new THREE.Group();
-  const mPreto = mat(0x26292e, { metal: 0.7, rugosidade: 0.25 });
-  const mMad = mat(0x9a5f2c, { metal: 0, rugosidade: 0.65 });
-  g.add(malha(caixaRedonda(0.07, 0.09, 0.42, 0.02), mPreto, 0, 0, -0.05));          // corpo
-  g.add(malha(caixaRedonda(0.075, 0.07, 0.24, 0.025), mMad, 0, -0.01, -0.36));       // guarda-mão
-  const cano = malha(cil(0.014, 0.014, 0.36, 8), mPreto, 0, 0.01, -0.6); cano.rotation.x = Math.PI / 2; g.add(cano);
-  const tubo = malha(cil(0.016, 0.016, 0.24, 8), mPreto, 0, 0.05, -0.36); tubo.rotation.x = Math.PI / 2; g.add(tubo);
-  g.add(malha(caixaRedonda(0.02, 0.06, 0.02, 0.008, 1), mPreto, 0, 0.05, -0.74));    // massa de mira
-  const pente1 = malha(caixaRedonda(0.05, 0.16, 0.08, 0.015), mat(0x7a3d1a, { rugosidade: 0.6 }), 0, -0.12, -0.12); pente1.rotation.x = 0.25;
-  const pente2 = malha(caixaRedonda(0.05, 0.14, 0.08, 0.015), mat(0x7a3d1a, { rugosidade: 0.6 }), 0, -0.24, -0.08); pente2.rotation.x = 0.6;
-  g.add(pente1, pente2);
-  const cabo = malha(caixaRedonda(0.05, 0.13, 0.06, 0.015), mPreto, 0, -0.1, 0.06); cabo.rotation.x = -0.35; g.add(cabo);
-  const coronha = malha(caixaRedonda(0.06, 0.1, 0.3, 0.025), mMad, 0, -0.04, 0.3); coronha.rotation.x = -0.12; g.add(coronha);
-  // clarão do disparo
-  const clarao = malha(new THREE.PlaneGeometry(0.22, 0.22), new THREE.MeshBasicMaterial({ map: texturaClarao(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), 0, 0.01, -0.82);
-  clarao.visible = false; g.add(clarao);
-  g.userData = { clarao };
-  return g;
-}
-
 // Mãos em primeira pessoa. Cores bem diferentes da arma (luva de aço claro, punho branco da camisa,
 // manga azul-escura) para a mão nunca "sumir" dentro da AK. Os dedos ficam do lado de fora do cabo e do
 // guarda-mão, com uma pequena folga, envolvendo a peça sem atravessá-la.
@@ -332,7 +281,7 @@ function matMaos() {
     luva: mat(0x9aa3ad, { metal: 0.55, rugosidade: 0.32 }),
     junta: mat(0x606873, { metal: 0.5, rugosidade: 0.4 }),
     camisa: mat(0xeef0f2, { metal: 0, rugosidade: 0.85 }),
-    manga: mat(0x323c4c, { metal: 0.1, rugosidade: 0.8 }),
+    manga: new THREE.MeshStandardMaterial({ color: 0x8a94a8, map: tex.tecido(), metalness: 0, roughness: 0.9 }),
     luz: mat(CORES.ciano, { brilho: true }),
   };
 }
@@ -388,29 +337,6 @@ export function criarPunhoFechado(lado = -1) {
   g.add(capEntre(V(0.045 * -lado, -0.012, 0.02), V(0.035 * -lado, -0.01, -0.035), 0.013, M.luva));      // polegar
   g.add(malha(caixaRedonda(0.004, 0.04, 0.03, 0.002, 1), M.luz, 0.044 * lado, 0.005, 0.01));
   antebraco(g, M, V(0, -0.02, 0.05), V(0.35 * lado, -0.45, 1));
-  return g;
-}
-
-export function criarPainelTanque() {
-  const g = new THREE.Group();
-  const mPainel = mat(0x2b3122, { metal: 0.4, rugosidade: 0.6 });
-  g.add(malha(caixaRedonda(1.2, 0.16, 0.4, 0.05), mPainel, 0, -0.42, -0.55));
-  for (const x of [-0.35, 0.35]) {
-    const mostr = malha(cil(0.07, 0.07, 0.02, 16), mat(0x9dff8a, { brilho: true }), x, -0.33, -0.55); g.add(mostr);
-  }
-  const alav = (lado) => {
-    const a = new THREE.Group(); a.position.set(0.15 * lado, -0.36, -0.45); a.rotation.x = -0.4;
-    a.add(malha(cap(0.018, 0.14, 4), mat(0x15171a), 0, 0.07, 0));
-    a.add(malha(esf(0.028, 8), mat(0xc0392b), 0, 0.2, 0));                        // ponta vermelha da alavanca
-    const p = criarPunhoFechado(lado); p.position.set(0, 0.13, 0.005); p.rotation.x = 0.4; p.scale.setScalar(0.85);
-    a.add(p);
-    return a;
-  };
-  const alavE = alav(-1), alavD = alav(1);
-  g.add(alavE, alavD);
-  const cano = malha(cil(0.045, 0.06, 2.6, 10), mat(CORES.olivaEscuro, { metal: 0.35, rugosidade: 0.6 }), 0, -0.36, -2.6); cano.rotation.x = Math.PI / 2;
-  g.add(cano);
-  g.userData = { alavE, alavD, cano };
   return g;
 }
 

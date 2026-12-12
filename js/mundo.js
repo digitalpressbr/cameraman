@@ -1,6 +1,7 @@
-// Floresta: céu, chão, caminhos, árvores, grama, pedras, caixas de munição, árvores que pegam fogo e caem.
+// Floresta: céu, chão, caminhos, árvores, capim, pedras, caixotes de munição, árvores que pegam fogo e caem.
 import * as THREE from 'three';
-import { mat, caixaRedonda, texturaBola } from './modelos.js';
+import { mat, texturaBola } from './modelos.js';
+import { tex } from './texturas.js';
 import { tocar, fogo as somFogo } from './som.js';
 
 const c = (x, z, r) => ({ t: 'c', ax: x, az: z, bx: x, bz: z, r });
@@ -56,17 +57,43 @@ function pontoNoSegmento(px, pz, f, out) {
 }
 const _q = { x: 0, z: 0, t: 0 };
 
-// junta várias geometrias numa só (menos chamadas de desenho)
-function juntar(lista) {
-  const partes = lista.map(g => g.index ? g.toNonIndexed() : g);
-  const total = partes.reduce((n, g) => n + g.attributes.position.count, 0);
-  const pos = new Float32Array(total * 3), nor = new Float32Array(total * 3);
-  let o = 0;
-  for (const g of partes) { pos.set(g.attributes.position.array, o); nor.set(g.attributes.normal.array, o); o += g.attributes.position.count * 3; }
-  const r = new THREE.BufferGeometry();
-  r.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  r.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  return r;
+// Planos cruzados com a mesma textura (árvore, moita, capim). Cada plano é desenhado dos dois lados com a
+// MESMA normal (apontando para fora e para cima), para a luz não inverter quando se olha por trás.
+function planosCruzados(n, largura, altura, yBase, opc = {}) {
+  const pos = [], nor = [], uv = [], ind = [];
+  const inclinado = opc.inclinado || 0;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI + (opc.giro || 0), ca = Math.cos(a), sa = Math.sin(a);
+    const b = pos.length / 3;
+    for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
+      const lx = (u - 0.5) * largura, y = yBase + v * altura;
+      const fora = inclinado * (v - 0.5) * altura;                       // inclina o plano para dar volume
+      pos.push(ca * lx - sa * fora, y, sa * lx + ca * fora);
+      const nx = ca * lx * 0.7, nz = sa * lx * 0.7, ny = opc.normalCima ?? (0.5 + v * 0.8);
+      const m = Math.hypot(nx, ny, nz) || 1; nor.push(nx / m, ny / m, nz / m);
+      uv.push(u, v);
+    }
+    ind.push(b, b + 1, b + 2, b, b + 2, b + 3, b, b + 2, b + 1, b, b + 3, b + 2);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(ind);
+  return g;
+}
+
+// pedra com forma irregular (esfera amassada por ondas)
+function geoPedra(seed = 1) {
+  const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const k = 1 + 0.16 * Math.sin(v.x * 3.1 + seed) * Math.cos(v.z * 2.7 + seed * 2) + 0.1 * Math.sin(v.y * 5.3 + seed * 3) + 0.07 * Math.sin((v.x + v.z) * 7.1);
+    v.multiplyScalar(k); v.y *= 0.66;
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals();
+  return g;
 }
 
 export function criarMundo(cena, fase, qualidade) {
@@ -123,56 +150,70 @@ export function criarMundo(cena, fase, qualidade) {
 
   let semente = 7;
   const rnd = () => { semente = (semente * 16807) % 2147483647; return (semente - 1) / 2147483646; };
+  const alturaChao = (x, z, d) => d > 1.5 ? Math.min(2.5, (d - 1.5) * 0.12) * (0.6 + 0.4 * Math.sin(x * 0.2 + z * 0.17)) : 0;
 
   // ---------------- céu: cúpula com degradê, sol e nuvens (acompanha a câmera)
   const ceu = new THREE.Group(); mundo.ceu = ceu; mundo.objetos.add(ceu);
   {
-    const g = new THREE.SphereGeometry(135, 20, 12);
-    const corAlto = new THREE.Color(cen.ceu).lerp(new THREE.Color(0x2f7fd6), 0.55), corHor = new THREE.Color(cen.ceu).lerp(new THREE.Color(0xffffff), 0.55);
+    const g = new THREE.SphereGeometry(135, 24, 14);
+    const corAlto = new THREE.Color(cen.ceu).lerp(new THREE.Color(0x2a6fc4), 0.6), corMeio = new THREE.Color(cen.ceu).lerp(new THREE.Color(0xffffff), 0.25);
+    const corHor = new THREE.Color(cen.ceu).lerp(new THREE.Color(0xfff6e6), 0.72);
     const cores = new Float32Array(g.attributes.position.count * 3), t = new THREE.Color();
     for (let i = 0; i < g.attributes.position.count; i++) {
       const k = THREE.MathUtils.clamp(g.attributes.position.getY(i) / 135, 0, 1);
-      t.copy(corHor).lerp(corAlto, Math.pow(k, 0.6));
+      if (k < 0.25) t.copy(corHor).lerp(corMeio, k / 0.25); else t.copy(corMeio).lerp(corAlto, Math.pow((k - 0.25) / 0.75, 0.7));
       cores[i * 3] = t.r; cores[i * 3 + 1] = t.g; cores[i * 3 + 2] = t.b;
     }
     g.setAttribute('color', new THREE.BufferAttribute(cores, 3));
     const cupula = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false }));
     cupula.renderOrder = -10; ceu.add(cupula); mundo.cupula = cupula;
-    mundo.corHorizonte = corHor;
-    const sol = new THREE.Sprite(new THREE.SpriteMaterial({ map: texturaBola(), color: 0xfff3c4, fog: false, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
-    sol.position.set(48, 62, 30).normalize().multiplyScalar(125); sol.scale.setScalar(42); sol.renderOrder = -9; ceu.add(sol);
-    const mNuvem = new THREE.SpriteMaterial({ map: texturaNuvem(), fog: false, depthWrite: false, transparent: true, opacity: 0.95, toneMapped: false });
+    mundo.corHorizonte = corHor.clone().lerp(new THREE.Color(cen.nevoa), 0.35);
+    const mSol = new THREE.SpriteMaterial({ map: texturaBola(), color: 0xfff1c8, fog: false, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+    const sol = new THREE.Sprite(mSol); sol.position.set(48, 62, 30).normalize().multiplyScalar(125); sol.scale.setScalar(26); sol.renderOrder = -9; ceu.add(sol);
+    const halo = new THREE.Sprite(mSol.clone()); halo.material.opacity = 0.35; halo.position.copy(sol.position); halo.scale.setScalar(90); halo.renderOrder = -9; ceu.add(halo);
+    const mNuvem = new THREE.SpriteMaterial({ map: tex.nuvem(), fog: false, depthWrite: false, transparent: true, opacity: 0.92, toneMapped: false });
     for (let i = 0; i < qualidade.nuvens; i++) {
-      const n = new THREE.Sprite(mNuvem), a = rnd() * 6.28, y = 26 + rnd() * 40;
+      const n = new THREE.Sprite(mNuvem), a = rnd() * 6.28, y = 24 + rnd() * 46;
       n.position.set(Math.cos(a) * 118, y, Math.sin(a) * 118);
-      const l = 38 + rnd() * 40; n.scale.set(l, l * 0.34, 1); n.renderOrder = -8; ceu.add(n);
+      const l = 46 + rnd() * 52; n.scale.set(l, l * 0.42, 1); n.renderOrder = -8; ceu.add(n);
     }
   }
 
-  // ---------------- chão: terra do caminho pintada + textura de grãos
+  // ---------------- chão: capim e terra de verdade (duas texturas misturadas pela máscara do caminho)
   const W = 130, H = 290, cx = 0, cz = -105;
   const chaoGeo = new THREE.PlaneGeometry(W, H, qualidade.chaoSeg[0], qualidade.chaoSeg[1]);
   chaoGeo.rotateX(-Math.PI / 2);
   chaoGeo.translate(cx, 0, cz);
   const cores = new Float32Array(chaoGeo.attributes.position.count * 3);
-  const cG = new THREE.Color(cen.chao), cC = new THREE.Color(cen.caminho), tmp = new THREE.Color();
   const pos = chaoGeo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
     const d = mundo.distCaminho(x, z);
-    const k = THREE.MathUtils.clamp(0.5 - d / 2.2, 0, 1);
-    const ruido = (Math.sin(x * 0.7) * Math.cos(z * 0.53) + Math.sin(x * 0.23 + z * 0.31)) * 0.05;
-    tmp.copy(cG).lerp(cC, k);
-    tmp.r += ruido; tmp.g += ruido * 1.2; tmp.b += ruido * 0.5;
-    tmp.multiplyScalar(1.25);                         // compensa a textura, que escurece um pouco
-    cores[i * 3] = tmp.r; cores[i * 3 + 1] = tmp.g; cores[i * 3 + 2] = tmp.b;
-    if (d > 1.5) pos.setY(i, Math.min(2.5, (d - 1.5) * 0.12) * (0.6 + 0.4 * Math.sin(x * 0.2 + z * 0.17)));
+    cores[i * 3] = THREE.MathUtils.clamp(0.5 - d / 2.0, 0, 1);                                      // r = quanto é caminho
+    cores[i * 3 + 1] = 0.92 + (Math.sin(x * 0.31) * Math.cos(z * 0.27) + Math.sin(x * 0.11 + z * 0.13)) * 0.09;   // g = claro/escuro
+    cores[i * 3 + 2] = THREE.MathUtils.clamp(1 - Math.abs(d) / 1.2, 0, 1);                           // b = beirada do caminho
+    pos.setY(i, alturaChao(x, z, d));
   }
   chaoGeo.setAttribute('color', new THREE.BufferAttribute(cores, 3));
   chaoGeo.computeVertexNormals();
-  const texChao = texturaChao(); texChao.repeat.set(W / 5, H / 5);
-  texChao.anisotropy = qualidade.anisotropia;
-  const chao = new THREE.Mesh(chaoGeo, new THREE.MeshLambertMaterial({ vertexColors: true, map: texChao }));
+  const tGrama = tex.grama(), tTerra = tex.terra();
+  tGrama.repeat.set(W / 7, H / 7); tGrama.anisotropy = tTerra.anisotropy = qualidade.anisotropia;
+  const mChao = new THREE.MeshLambertMaterial({ vertexColors: true, map: tGrama });
+  mChao.onBeforeCompile = sh => {
+    sh.uniforms.mapaTerra = { value: tTerra };
+    sh.fragmentShader = 'uniform sampler2D mapaTerra;\n' + sh.fragmentShader
+      .replace('#include <color_fragment>', '')
+      .replace('#include <map_fragment>', `
+        vec4 corGrama = texture2D( map, vMapUv );
+        vec4 corLonge = texture2D( map, vMapUv * 0.19 );                 // amostra grande: quebra a repetição do capim
+        corGrama.rgb *= 0.62 + corLonge.g * 1.5;
+        vec4 corTerra = texture2D( mapaTerra, vMapUv * 1.6 );
+        float caminho = smoothstep( 0.3, 0.7, vColor.r + ( corTerra.g - 0.4 ) * 0.6 );
+        diffuseColor *= mix( corGrama, corTerra, caminho );
+        diffuseColor.rgb *= vColor.g * ( 1.0 - vColor.b * 0.16 );`);
+  };
+  mChao.customProgramCacheKey = () => 'chaoFloresta';
+  const chao = new THREE.Mesh(chaoGeo, mChao);
   chao.receiveShadow = true;
   mundo.objetos.add(chao);
 
@@ -188,26 +229,28 @@ export function criarMundo(cena, fase, qualidade) {
     return Math.hypot(px - _q.x, pz - _q.z) < 2.6;
   });
 
-  // ---------------- árvores de enfeite (instanciadas e separadas em faixas: o que está longe não é desenhado)
+  // ---------------- árvores (instanciadas e separadas em faixas: o que está longe não é desenhado)
   const pontos = [];
   const passo = qualidade.passoArvore;
   for (let x = -62; x <= 62; x += passo) {
     for (let z = -240; z <= 26; z += passo) {
       const px = x + (rnd() - 0.5) * passo * 0.9, pz = z + (rnd() - 0.5) * passo * 0.9;
       const d = mundo.distCaminho(px, pz);
-      if (d < 1.7 || d > qualidade.faixaArvore) continue;
+      if (d < 1.9 || d > qualidade.faixaArvore) continue;
       if (rnd() > 1.1 - d / qualidade.faixaArvore * 0.5) continue;
       if (pertoDaQueda(px, pz)) continue;
-      pontos.push({ x: px, z: pz, h: 0.8 + rnd() * 0.65, tipo: rnd() < 0.6 ? 0 : 1, cor: rnd() });
+      pontos.push({ x: px, z: pz, y: alturaChao(px, pz, d) - 0.15, h: 0.85 + rnd() * 0.7, tipo: rnd() < 0.58 ? 0 : 1, cor: rnd() });
     }
   }
-  const mTronco = new THREE.MeshLambertMaterial({ color: 0x5b3f28 });
-  const mFolha = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true });
-  const gTronco = new THREE.CylinderGeometry(0.2, 0.38, 3.4, 7); gTronco.translate(0, 1.7, 0);
-  const cone = (r, h, y, dx = 0, dz = 0) => { const g = new THREE.ConeGeometry(r, h, 8); g.translate(dx, y, dz); return g; };
-  const gPinho = juntar([cone(2.5, 3.6, 4.3), cone(2.0, 3.2, 6.1, 0.1, 0.05), cone(1.35, 2.9, 7.9, -0.05, 0.1)]);
-  const bola = (r, x, y, z) => { const g = new THREE.IcosahedronGeometry(r, 0); g.scale(1, 0.85, 1); g.translate(x, y, z); return g; };
-  const gCopa = juntar([bola(2.3, 0, 4.7, 0), bola(1.6, 1.3, 5.7, 0.4), bola(1.5, -1.2, 5.3, -0.6), bola(1.3, 0.2, 6.4, -0.9)]);
+  const tCasca = tex.casca();
+  const mTronco = new THREE.MeshLambertMaterial({ map: tCasca });
+  const mPinho = new THREE.MeshLambertMaterial({ map: tex.pinheiroInteiro(), alphaTest: 0.42 });
+  const mCopa = new THREE.MeshLambertMaterial({ map: tex.copaInteira(), alphaTest: 0.42 });
+  const gTroncoPinho = new THREE.CylinderGeometry(0.11, 0.3, 4.4, 8, 1, true); gTroncoPinho.translate(0, 2.2, 0);
+  const gTroncoCopa = new THREE.CylinderGeometry(0.2, 0.36, 4.0, 8, 1, true); gTroncoCopa.translate(0, 2.0, 0);
+  for (const g of [gTroncoPinho, gTroncoCopa]) { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * 2, u.getY(i) * 3); }
+  const gPinho = planosCruzados(qualidade.planosArvore, 4.8, 9.2, 0.9);
+  const gCopa = planosCruzados(qualidade.planosArvore, 6.8, 6.8, 2.2, { inclinado: 0.12 });
   const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), v4 = new THREE.Vector3(), e4 = new THREE.Vector3();
   const cor = new THREE.Color();
   function instanciar(geo, material, lista, corFn, opc = {}) {
@@ -216,7 +259,7 @@ export function criarMundo(cena, fase, qualidade) {
     lista.forEach((p, i) => {
       q4.setFromAxisAngle(v4.set(0, 1, 0), p.cor * 6.28);
       const sy = p.h * (opc.achatar ?? 1);
-      m4.compose(e4.set(p.x, p.y ?? 0, p.z), q4, v4.set(p.h, sy, p.h));
+      m4.compose(e4.set(p.x, p.y ?? 0, p.z), q4, v4.set(p.h * (opc.largo ?? 1), sy, p.h * (opc.largo ?? 1)));
       im.setMatrixAt(i, m4);
       if (corFn) im.setColorAt(i, corFn(p));
     });
@@ -227,53 +270,45 @@ export function criarMundo(cena, fase, qualidade) {
     mundo.objetos.add(im);
     return im;
   }
-  const corPinho = p => cor.setHSL(0.30 + p.cor * 0.07, 0.48, 0.2 + p.cor * 0.1);
-  const corCopa = p => cor.setHSL(0.2 + p.cor * 0.1, 0.52, 0.26 + p.cor * 0.1);
-  const corTronco = p => cor.setHSL(0.07, 0.4, 0.2 + p.cor * 0.08);
+  // a cor de cada árvore só clareia ou escurece um pouco a textura (umas mais secas, outras mais novas)
+  const tom = p => cor.setRGB(0.78 + p.cor * 0.3, 0.82 + ((p.cor * 7) % 1) * 0.26, 0.74 + ((p.cor * 3) % 1) * 0.2);
   const FAIXA = 45;
   const faixas = new Map();
   for (const p of pontos) { const k = Math.floor((30 - p.z) / FAIXA); if (!faixas.has(k)) faixas.set(k, []); faixas.get(k).push(p); }
   for (const lista of faixas.values()) {
-    instanciar(gTronco, mTronco, lista, corTronco, { sombra: true });
-    instanciar(gPinho, mFolha, lista.filter(p => p.tipo === 0), corPinho, { sombra: true });
-    instanciar(gCopa, mFolha, lista.filter(p => p.tipo === 1), corCopa, { sombra: true });
+    const pin = lista.filter(p => p.tipo === 0), cop = lista.filter(p => p.tipo === 1);
+    instanciar(gTroncoPinho, mTronco, pin, null, { sombra: true });
+    instanciar(gTroncoCopa, mTronco, cop, null, { sombra: true });
+    instanciar(gPinho, mPinho, pin, tom, { sombra: true });
+    instanciar(gCopa, mCopa, cop, tom, { sombra: true });
   }
   mundo.qtdArvores = pontos.length;
 
-  // ---------------- grama, moitas e flores na beira do caminho
+  // ---------------- capim, moitas e flores na beira do caminho
   {
-    const tufo = [];
-    for (let i = 0; i < 3; i++) {
-      const a = i * Math.PI / 3, ca = Math.cos(a), sa = Math.sin(a), l = 0.07, h = 0.26 + i * 0.06, inc = 0.1;
-      tufo.push([-ca * l, 0, -sa * l], [ca * l, 0, sa * l], [-sa * inc, h, ca * inc]);
-    }
-    const gp = new Float32Array(tufo.flat()), gn = new Float32Array(27), gc = new Float32Array(27);
-    for (let i = 0; i < 9; i++) { gn[i * 3 + 1] = 1; const topo = i % 3 === 2; gc[i * 3] = topo ? 1 : 0.55; gc[i * 3 + 1] = topo ? 1 : 0.6; gc[i * 3 + 2] = topo ? 1 : 0.55; }
-    const gTufo = new THREE.BufferGeometry();
-    gTufo.setAttribute('position', new THREE.BufferAttribute(gp, 3));
-    gTufo.setAttribute('normal', new THREE.BufferAttribute(gn, 3));
-    gTufo.setAttribute('color', new THREE.BufferAttribute(gc, 3));
-    const mGrama = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-    const grama = [], moitas = [], flores = [];
+    const gCapim = planosCruzados(2, 0.95, 0.62, 0, { normalCima: 1.6 });
+    const mCapim = new THREE.MeshLambertMaterial({ map: tex.capim(), alphaTest: 0.35 });
+    const gMoita = planosCruzados(3, 1.7, 1.35, -0.12, { inclinado: 0.25 });
+    const mMoita = new THREE.MeshLambertMaterial({ map: tex.folhagem(), alphaTest: 0.4 });
+    const capim = [], moitas = [], flores = [];
     let tent = 0;
-    while (grama.length < qualidade.grama && tent++ < qualidade.grama * 12) {
+    while (capim.length < qualidade.grama && tent++ < qualidade.grama * 12) {
       const f = D.formas[(rnd() * D.formas.length) | 0], t = rnd(), a = rnd() * 6.28;
-      const r = f.r - 1.2 + rnd() * 6.5;
+      const r = f.r - 1.1 + rnd() * 7.5;
       const px = f.ax + (f.bx - f.ax) * t + Math.cos(a) * r, pz = f.az + (f.bz - f.az) * t + Math.sin(a) * r;
       const d = mundo.distCaminho(px, pz);
-      if (d < -1.3 || d > 5.5) continue;
-      const y = d > 1.5 ? Math.min(2.5, (d - 1.5) * 0.12) * (0.6 + 0.4 * Math.sin(px * 0.2 + pz * 0.17)) : 0;
-      grama.push({ x: px, z: pz, y, h: 0.7 + rnd() * 0.9, cor: rnd() });
-      if (d > 0.7 && rnd() < 0.09) moitas.push({ x: px + 0.6, z: pz - 0.4, y: y + 0.15, h: 0.45 + rnd() * 0.45, cor: rnd() });
-      if (d > -0.5 && rnd() < 0.07) flores.push({ x: px + 0.3, z: pz + 0.3, y: y + 0.32, h: 0.8 + rnd() * 0.6, cor: rnd() });
+      if (d < -0.9 || d > 6.5) continue;
+      const y = alturaChao(px, pz, d);
+      capim.push({ x: px, z: pz, y, h: 0.7 + rnd() * 1.1, cor: rnd() });
+      if (d > 0.9 && rnd() < 0.085) moitas.push({ x: px + 0.6, z: pz - 0.4, y, h: 0.6 + rnd() * 0.7, cor: rnd() });
+      if (d > -0.4 && rnd() < 0.05) flores.push({ x: px + 0.3, z: pz + 0.3, y: y + 0.3, h: 0.8 + rnd() * 0.6, cor: rnd() });
     }
     const FG = 60, fg = new Map();
-    for (const p of grama) { const k = Math.floor((30 - p.z) / FG); if (!fg.has(k)) fg.set(k, []); fg.get(k).push(p); }
-    for (const lista of fg.values()) instanciar(gTufo, mGrama, lista, p => cor.setHSL(0.25 + p.cor * 0.07, 0.5, 0.2 + p.cor * 0.1));
-    const gMoita = new THREE.IcosahedronGeometry(0.75, 1);
-    instanciar(gMoita, mFolha, moitas, p => cor.setHSL(0.29 + p.cor * 0.06, 0.5, 0.15 + p.cor * 0.07), { sombra: true, achatar: 0.75 });
-    const paleta = [0xffe14a, 0xff7ab0, 0xffffff, 0xc59bff];
-    instanciar(new THREE.SphereGeometry(0.075, 6, 5), new THREE.MeshLambertMaterial({ color: 0xffffff }), flores, p => cor.set(paleta[(p.cor * 4) | 0]));
+    for (const p of capim) { const k = Math.floor((30 - p.z) / FG); if (!fg.has(k)) fg.set(k, []); fg.get(k).push(p); }
+    for (const lista of fg.values()) instanciar(gCapim, mCapim, lista, p => cor.setRGB(0.7 + p.cor * 0.3, 0.72 + p.cor * 0.28, 0.6 + p.cor * 0.25));
+    instanciar(gMoita, mMoita, moitas, tom, { sombra: true });
+    const paleta = [0xf2d23c, 0xe77aa6, 0xf4f1e6, 0xb48be6];
+    instanciar(new THREE.SphereGeometry(0.06, 6, 5), new THREE.MeshLambertMaterial({ color: 0xffffff }), flores, p => cor.set(paleta[(p.cor * 4) | 0]));
   }
 
   // pedras na beira do caminho (enfeite) e pedras de proteção (bloqueiam)
@@ -285,32 +320,33 @@ export function criarMundo(cena, fase, qualidade) {
     const r = f.r + 0.6 + rnd() * 1.5;
     const px = bx + Math.cos(a) * r, pz = bz + Math.sin(a) * r;
     if (mundo.distCaminho(px, pz) < 0.4 || pertoDaQueda(px, pz)) continue;
-    pedrasEnfeite.push({ x: px, z: pz, h: 0.3 + rnd() * 0.6, cor: rnd() });
+    pedrasEnfeite.push({ x: px, z: pz, y: 0.05, h: 0.3 + rnd() * 0.6, cor: rnd() });
   }
-  const gPedra = new THREE.DodecahedronGeometry(1, 0); gPedra.scale(1, 0.62, 1);
-  const mPedra = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true });
-  instanciar(gPedra, mPedra, pedrasEnfeite, p => cor.setHSL(0.58, 0.05, 0.42 + p.cor * 0.18), { sombra: true });
-  for (const p of D.pedras) {
-    const m = new THREE.Mesh(gPedra, new THREE.MeshLambertMaterial({ color: 0x858a90, flatShading: true }));
-    m.position.set(p.x, p.r * 0.35, p.z); m.scale.set(p.r * 1.1, p.r * 1.3, p.r * 1.1); m.rotation.y = p.x;
+  const gPedra = geoPedra(1.7);
+  const tPedra = tex.pedra();
+  const mPedra = new THREE.MeshLambertMaterial({ map: tPedra });
+  instanciar(gPedra, mPedra, pedrasEnfeite, p => cor.setRGB(0.8 + p.cor * 0.3, 0.8 + p.cor * 0.3, 0.8 + p.cor * 0.28), { sombra: true, recebe: true });
+  D.pedras.forEach((p, i) => {
+    const m = new THREE.Mesh(geoPedra(3 + i * 2.3), mPedra);
+    m.position.set(p.x, p.r * 0.4, p.z); m.scale.set(p.r * 1.15, p.r * 1.5, p.r * 1.15); m.rotation.y = p.x;
     m.castShadow = true; m.receiveShadow = true;
     mundo.objetos.add(m);
     mundo.obstaculos.push({ t: 'c', ax: p.x, az: p.z, bx: p.x, bz: p.z, r: p.r, ativo: true });
-  }
+  });
 
-  // ---------------- árvores que pegam fogo
+  // ---------------- árvores que pegam fogo (pinheiros iguais aos outros, mas cada um com a sua cor para queimar)
   function criarArvoreFogo(a) {
     const g = new THREE.Group(); g.position.set(a.x, 0, a.z);
     const giro = new THREE.Group(); g.add(giro);      // gira para cair
-    const tMat = new THREE.MeshLambertMaterial({ color: 0x5b3f28 });
-    const tronco = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.52, 6.4, 8), tMat);
-    tronco.position.y = 3.2;
-    const fMat = new THREE.MeshLambertMaterial({ color: 0x2f5a2a, flatShading: true, emissive: 0x000000 });
-    const copa = new THREE.Mesh(juntar([cone(2.7, 4.4, 7.2), cone(2.1, 3.8, 9.4), cone(1.4, 3.2, 11.2)]), fMat);
+    const tMat = new THREE.MeshLambertMaterial({ map: tCasca });
+    const tronco = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.5, 7.4, 9, 1, true), tMat);
+    tronco.position.y = 3.7;
+    const fMat = new THREE.MeshLambertMaterial({ map: tex.pinheiroInteiro(), alphaTest: 0.42, color: 0xffffff, emissive: 0x000000 });
+    const copa = new THREE.Mesh(planosCruzados(4, 6.2, 11.6, 1.2), fMat);
     tronco.castShadow = copa.castShadow = true;
     giro.add(tronco, copa);
     mundo.objetos.add(g);
-    const marca = new THREE.Mesh(new THREE.CircleGeometry(2.6, 16), new THREE.MeshBasicMaterial({ color: 0x15100b, transparent: true, opacity: 0, depthWrite: false }));
+    const marca = new THREE.Mesh(new THREE.CircleGeometry(2.8, 18), new THREE.MeshBasicMaterial({ color: 0x120d09, transparent: true, opacity: 0, depthWrite: false }));
     marca.rotation.x = -Math.PI / 2; marca.position.set(a.x, 0.04, a.z); mundo.objetos.add(marca);
     const arv = {
       g, giro, fMat, tMat, marca, x: a.x, z: a.z, ang: a.ang, bloqueia: a.bloqueia, estado: 'em pe', t: 0, gatilhoZ: a.gatilhoZ,
@@ -326,6 +362,21 @@ export function criarMundo(cena, fase, qualidade) {
   // escolhe qual ramo será fechado nesta tentativa (nunca os dois)
   mundo.sortearRamo = () => { mundo.ramoFechado = mundo.arvoresBifurcacao[Math.random() < 0.5 ? 0 : 1]; };
   mundo.sortearRamo();
+
+  // partida retomada: a árvore que já tinha caído antes do checkpoint aparece caída e queimada
+  function cairJa(a) {
+    a.estado = 'caida'; a.t = 60; a.rangeu = true;
+    a.g.rotation.y = a.ang; a.giro.rotation.z = -(Math.PI / 2 - 0.05);
+    a.obst.ativo = a.bloqueia;
+    a.fMat.color.set(0x24201c); a.fMat.emissive.set(0x000000); a.tMat.color.set(0x1c1612);
+    a.marca.material.opacity = 0.55;
+  }
+  mundo.restaurar = (ramo, z) => {
+    const a0 = mundo.arvoresBifurcacao.find(a => a.ramo === ramo);
+    if (a0) mundo.ramoFechado = a0;
+    if (z < D.bifurcacao.gatilhoZ) { mundo.bifDisparada = true; cairJa(mundo.ramoFechado); }
+    for (const a of mundo.arvoresFogo) if (!a.bloqueia && z < a.gatilhoZ) cairJa(a);
+  };
 
   // luz do fogo (uma só, vai para onde está queimando)
   const luzFogo = new THREE.PointLight(0xff8a30, 0, 38, 1.6);
@@ -372,15 +423,15 @@ export function criarMundo(cena, fase, qualidade) {
     if (mundo.aoLancarBola) mundo.aoLancarBola(arv);
   }
 
-  // ---------------- caixas de munição (cada uma só pode ser pega uma vez por tentativa da fase)
-  const texAK = texturaRotulo('AK', '#ffd23f'), texCan = texturaRotulo('CANHÃO', '#ff7a3d');
-  const gCaixa = caixaRedonda(0.9, 0.6, 0.6, 0.08, 2);
-  const mAnel = new THREE.MeshBasicMaterial({ color: 0xffee88, transparent: true, opacity: 0.35, depthWrite: false });
-  const gAnel = new THREE.RingGeometry(0.8, 1.05, 24); gAnel.rotateX(-Math.PI / 2);
+  // ---------------- caixotes de munição (cada um só pode ser pego uma vez por tentativa da fase)
+  const texAK = tex.caixote('AK', '#e9c22e'), texCan = tex.caixote('CANHÃO', '#e2762f');
+  const gCaixa = new THREE.BoxGeometry(0.95, 0.58, 0.62);
+  const mAnel = new THREE.MeshBasicMaterial({ color: 0xffee88, transparent: true, opacity: 0.3, depthWrite: false });
+  const gAnel = new THREE.RingGeometry(0.8, 1.02, 24); gAnel.rotateX(-Math.PI / 2);
   for (const cxa of D.caixas) {
     const g = new THREE.Group();
     const corpo = new THREE.Mesh(gCaixa, new THREE.MeshLambertMaterial({ map: cxa.tipo === 'ak' ? texAK : texCan }));
-    corpo.position.y = 0.75; corpo.castShadow = true;
+    corpo.position.y = 0.7; corpo.castShadow = true;
     const anel = new THREE.Mesh(gAnel, mAnel); anel.position.y = 0.05;
     g.add(corpo, anel); g.position.set(cxa.x, 0, cxa.z);
     mundo.objetos.add(g);
@@ -391,10 +442,10 @@ export function criarMundo(cena, fase, qualidade) {
   mundo.marcos = D.checkpoints.map(cp => {
     const g = new THREE.Group(); g.position.set(cp.x + 4.2, 0, cp.z);
     if (mundo.distCaminho(cp.x + 4.2, cp.z) < -0.5) g.position.x = cp.x - 4.2;
-    const poste = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 1.8, 6), mat(0x3a3d42));
-    poste.position.y = 0.9; poste.castShadow = true;
+    const poste = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.9, 8), mat(0x3a3d42, { metal: 0.7, rugosidade: 0.4 }));
+    poste.position.y = 0.95; poste.castShadow = true;
     const luzM = new THREE.MeshBasicMaterial({ color: 0x777777 });
-    const luz = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), luzM); luz.position.y = 1.9;
+    const luz = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), luzM); luz.position.y = 2.0;
     g.add(poste, luz); mundo.objetos.add(g);
     return { luzM };
   });
@@ -431,7 +482,7 @@ export function criarMundo(cena, fase, qualidade) {
       if (a.estado === 'queimando') {
         const pisca = 0.65 + Math.sin(a.t * 19) * 0.2 + Math.random() * 0.1;
         a.fMat.emissive.setRGB(pisca, pisca * 0.34, 0.02);
-        a.fMat.color.lerp(cor.set(0x3a2a14), dt * 0.5);
+        a.fMat.color.lerp(cor.set(0x6a4420), dt * 0.5);
         if (Math.random() < dt * 22) soltarChama(a.x + (Math.random() - 0.5) * 3.4, 5.5 + Math.random() * 6, a.z + (Math.random() - 0.5) * 3.4, 2.6, 0.8, 'fogo');
         if (Math.random() < dt * 6) soltarChama(a.x + (Math.random() - 0.5) * 2, 9 + Math.random() * 3, a.z + (Math.random() - 0.5) * 2, 0.5, 1.4, 'brasa');
         if (Math.random() < dt * 5) soltarChama(a.x, 12, a.z, 3.5, 2.2, 'fumaca');
@@ -454,7 +505,7 @@ export function criarMundo(cena, fase, qualidade) {
           for (let n = 0; n < 12; n++) { const u = Math.random() * 12; soltarChama(a.x + Math.cos(a.ang) * u, 0.5, a.z - Math.sin(a.ang) * u, 3, 1.3, n % 2 ? 'poeira' : 'brasa'); }
           if (mundo.aoCairArvore) mundo.aoCairArvore(a, d);
         }
-      } else if (a.estado === 'caida') {
+      } else if (a.estado === 'caida' && a.t < 60) {
         const k = Math.min(1, a.t / 12);              // fogo vai diminuindo em 12 s e vira brasa
         a.fMat.color.lerp(cor.set(0x24201c), dt * 0.6);
         a.fMat.emissive.setRGB(0.42 * (1 - k), 0.12 * (1 - k), 0);
@@ -483,56 +534,12 @@ export function criarMundo(cena, fase, qualidade) {
       const e = ch.tipo === 'fogo' ? ch.tam * (1 - k * 0.7) : ch.tipo === 'brasa' ? ch.tam * (1 - k) : ch.tam * (0.5 + k * 1.2);
       if (ch.tipo === 'fogo') ch.s.scale.set(e, e * 1.5, 1); else ch.s.scale.setScalar(Math.max(0.01, e));
     }
-    // caixas giram no lugar
+    // caixotes giram devagar no lugar
     const agora = performance.now() * 0.003;
-    for (const cxa of mundo.caixas) if (cxa.ativa) { cxa.corpo.rotation.y += dt * 1.2; cxa.corpo.position.y = 0.75 + Math.sin(agora + cxa.x) * 0.08; }
+    for (const cxa of mundo.caixas) if (cxa.ativa) { cxa.corpo.rotation.y += dt * 0.9; cxa.corpo.position.y = 0.7 + Math.sin(agora + cxa.x) * 0.06; }
   };
 
   return mundo;
-}
-
-function texturaRotulo(txt, cor) {
-  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128;
-  const x = cv.getContext('2d');
-  x.fillStyle = cor; x.fillRect(0, 0, 128, 128);
-  x.fillStyle = 'rgba(0,0,0,0.25)'; x.fillRect(0, 0, 128, 14); x.fillRect(0, 114, 128, 14);
-  x.strokeStyle = 'rgba(0,0,0,0.35)'; x.lineWidth = 4; x.strokeRect(4, 4, 120, 120);
-  x.fillStyle = '#1b1b1b'; x.font = `bold ${txt.length > 3 ? 26 : 54}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.fillText(txt, 64, 66);
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
-// grãos, pedrinhas e riscos: dá textura ao chão sem pesar
-function texturaChao() {
-  const n = 256, cv = document.createElement('canvas'); cv.width = cv.height = n;
-  const x = cv.getContext('2d');
-  x.fillStyle = '#c9c9c9'; x.fillRect(0, 0, n, n);
-  let sm = 11; const r = () => { sm = (sm * 16807) % 2147483647; return (sm - 1) / 2147483646; };
-  for (let i = 0; i < 2600; i++) {
-    const v = 150 + r() * 105 | 0; x.fillStyle = `rgba(${v},${v},${v},${0.25 + r() * 0.35})`;
-    const s = 1 + r() * 3.5; x.fillRect(r() * n, r() * n, s, s);
-  }
-  for (let i = 0; i < 260; i++) {
-    const v = 110 + r() * 60 | 0; x.strokeStyle = `rgba(${v},${v},${v},0.35)`; x.lineWidth = 1;
-    const px = r() * n, py = r() * n; x.beginPath(); x.moveTo(px, py); x.lineTo(px + (r() - 0.5) * 7, py - 3 - r() * 7); x.stroke();
-  }
-  for (let i = 0; i < 70; i++) {
-    const v = 175 + r() * 70 | 0; x.fillStyle = `rgba(${v},${v},${v},0.55)`;
-    x.beginPath(); x.ellipse(r() * n, r() * n, 2 + r() * 3, 1.5 + r() * 2, r() * 3, 0, 6.3); x.fill();
-  }
-  const t = new THREE.CanvasTexture(cv);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
-function texturaNuvem() {
-  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 96;
-  const x = cv.getContext('2d');
-  const blob = (px, py, r, a) => { const g = x.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(px - r, py - r, r * 2, r * 2); };
-  blob(70, 58, 46, 0.9); blob(118, 44, 44, 0.95); blob(165, 54, 48, 0.9); blob(205, 62, 34, 0.8); blob(40, 66, 30, 0.75); blob(128, 66, 60, 0.6);
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
-  return t;
 }
 
 let _texChama = null;

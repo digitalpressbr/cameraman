@@ -1,4 +1,4 @@
-# Cameraman: Batalha na Floresta (versão 0.3.0, 12/12/2026)
+# Cameraman: Batalha na Floresta (versão 0.4.0, 12/12/2026)
 
 Jogo de ação em primeira pessoa para navegador de celular e tablet, deitado.
 Feito com Three.js (cópia local na pasta `vendor`, nada vem da internet durante a partida).
@@ -70,6 +70,18 @@ F ou botão direito = golpe, E = tanque, P ou Esc = pausa.
 - **Tanque:** a pé, os robôs tiram energia do jogador; dentro do tanque, tiram resistência do tanque. Tanque com resistência
   zerada desliga, o jogador desce e continua a pé.
 
+## O que mudou na versão 0.4.0
+
+- **Mirar e atirar ao mesmo tempo:** segurar ATIRAR e arrastar o mesmo dedo move a mira; botão TIRO na esquerda (atira com um polegar
+  e mira com o outro); opção "Tiro automático" em Som e ajustes (atira sozinho quando a mira está em cima do robô).
+- **Sair do jogo:** no menu e na pausa. Salva a partida e tenta fechar a janela (o aparelho nem sempre deixa; aí aparece "Pode fechar o jogo").
+- **Jogadores:** o jogo pergunta o nome. Cada nome tem as suas fases, melhorias e a partida em andamento, salva a cada checkpoint,
+  ao pausar e ao sair. "Continuar" volta no último checkpoint, com vidas, munição, caixas já pegas e árvore caída como estavam.
+- **Visual menos "bloquinho":** chão com capim e terra de verdade, árvores com folhas e agulhas, capim, pedras irregulares, caixotes de
+  madeira, tanque novo (casco inclinado, esteiras que rolam, rodas que giram, torre com canhão que sobe e desce, visão do comandante),
+  AK-47 com o formato real, aço e madeira com reflexo. Tudo desenhado pelo próprio jogo: nenhuma imagem ou modelo baixado.
+- No celular a sombra é refeita a cada 3 quadros, e o ajuste automático de gráficos fica guardado para a próxima vez.
+
 ## Instalar e atualizar (versão 0.3.0)
 
 - Quem abre o link no navegador do celular ou do tablet cai na tela INSTALAR AGORA. O jogo vira aplicativo, com ícone próprio
@@ -95,7 +107,9 @@ F ou botão direito = golpe, E = tanque, P ou Esc = pausa.
 - `js/config.js`: números do jogo e as dez fases
 - `js/jogo.js`: laço do jogo, jogador, tanque, aliado, inimigos, chefe, HUD e telas
 - `js/mundo.js`: floresta, caminhos, colisão, árvores que pegam fogo, caixas
-- `js/modelos.js`: robôs, tanque, armas (formas geométricas próprias)
+- `js/modelos.js`: robôs, aliado e mãos (formas geométricas próprias)
+- `js/realista.js`: tanque e AK-47
+- `js/texturas.js`: texturas feitas na hora (capim, terra, casca, folhas, camuflagem, aço, madeira)
 - `js/controles.js`: toque, teclado e mouse
 - `js/som.js`: sons gerados na hora (Web Audio)
 - `js/salvar.js`: progresso guardado no aparelho
