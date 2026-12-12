@@ -1,6 +1,6 @@
 // Batalha na Floresta — laço principal, jogador, tanque, aliado, inimigos, chefe e telas.
 import * as THREE from 'three';
-import { BASE, FASES, MELHORIAS, VERSAO, PONTOS, TEMPORADA, municaoDaFase, pontosDoTempo, pontosDaPontaria, estrelasDe } from './config.js';
+import { BASE, FASES, MELHORIAS, VERSAO, PONTOS, TEMPORADA, REINICIO, dificuldadeDaFase, municaoDaFase, pontosDoTempo, pontosDaPontaria, estrelasDe } from './config.js';
 import * as salvar from './salvar.js';
 import * as som from './som.js';
 import { tocar } from './som.js';
@@ -20,6 +20,7 @@ document.body.classList.toggle('computador', !movel);
 $('versao').textContent = 'v' + VERSAO;
 
 let dados = salvar.carregar();
+const foiReiniciado = salvar.conferirReinicio(dados, REINICIO);      // reinício geral: todo mundo escolhe o nome de novo
 salvar.conferirTemporada(dados, TEMPORADA);
 som.configurar(dados.som);
 
@@ -42,8 +43,8 @@ const NIVEIS = {
 let nivel = 'media', razaoPixel = 1, sombrasLigadas = false;
 
 const qualidade = movel
-  ? { passoArvore: 3.8, faixaArvore: 11, chaoSeg: [44, 100], maxChamas: 40, maxDrones: 4, grama: 900, nuvens: 9, anisotropia: 4, planosArvore: 3 }
-  : { passoArvore: 3.0, faixaArvore: 16, chaoSeg: [64, 140], maxChamas: 60, maxDrones: 5, grama: 2400, nuvens: 12, anisotropia: 8, planosArvore: 4 };
+  ? { passoArvore: 3.8, faixaArvore: 11, chaoSeg: [44, 100], maxChamas: 40, maxDrones: 6, grama: 900, nuvens: 9, anisotropia: 4, planosArvore: 3 }
+  : { passoArvore: 3.0, faixaArvore: 16, chaoSeg: [64, 140], maxChamas: 60, maxDrones: 8, grama: 2400, nuvens: 12, anisotropia: 8, planosArvore: 4 };
 
 const cena = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(72, 1, 0.05, 150);
@@ -248,14 +249,12 @@ function montarFase(n) {
   D = mundo.desenho;
   ambienteFeito = false; criarAmbiente();
   mundo.aoTrocarCeu = () => { ambienteFeito = false; criarAmbiente(); cena.fog.color.copy(mundo.corHorizonte); };   // céu de foto carregou: refaz o reflexo
-  mundo.aoLancarBola = a => { if (a.bloqueia) dica('Olhe para o céu! Vem vindo uma bola de fogo!', 3, 'bola'); };
+  mundo.aoLancarBola = a => { if (a.bloqueia) dica('Cuidado! Bola de fogo no céu!', 3, 'bola'); };
   mundo.aoAcertarArvore = (a, d) => {
     jog.tremor = Math.max(jog.tremor, 0.4 / (1 + d / 14));
-    if (a.bloqueia) dica('A bola de fogo acertou a árvore. Ela está pegando fogo!', 3.5, 'fogo');
   };
   mundo.aoCairArvore = (a, d) => {
     jog.tremor = Math.max(jog.tremor, 0.5 / (1 + d / 10));
-    if (a.bloqueia) dica(a.msg || `A árvore caiu e fechou o caminho da ${a.ramo === 'esquerdo' ? 'esquerda' : 'direita'}. Vá pelo outro lado!`, 6, 'caiu');
   };
 
   const m = melhoriasAtuais();
@@ -379,7 +378,7 @@ function irParaMenu() {
   const emAndamento = dados.partida && FASES[dados.partida.fase - 1] && FASES[dados.partida.fase - 1].implementada ? dados.partida : null;
   $('btContinuar').disabled = !dados.jaJogou;
   $('btContinuar').textContent = emAndamento ? `Continuar (fase ${emAndamento.fase})` : 'Continuar';
-  $('dicaInicio').textContent = movel ? 'Jogue com o aparelho deitado.' : 'No computador: W A S D anda, mouse mira, clique atira, F golpe, E tanque, P pausa.';
+  $('dicaInicio').textContent = movel ? 'Jogue com o aparelho deitado.' : 'No computador: W, A, S, D para andar, mouse para mirar, clique para atirar, F para o golpe, E para o tanque e P para pausar.';
   mostrarTela('telaInicio');
   instalar.aoVoltarMenu();
   desenharRanking(); sincronizarRanking();
@@ -393,8 +392,8 @@ function abrirNomes(trocar = null) {
   const js = trocar ? [] : salvar.jogadores(dados);
   $('tituloNome').textContent = trocar ? 'Escolha outro nome' : 'Quem vai jogar?';
   $('obsNome').textContent = trocar
-    ? `Já existe outro jogador chamado ${trocar} no ranking. Escolha um nome diferente: as suas fases e os seus pontos continuam com você.`
-    : 'O jogo fica salvo neste aparelho. O nome aparece no ranking e não pode ser igual ao de outro jogador.';
+    ? `Já existe outro jogador chamado ${trocar} no ranking. Escolha outro nome. Suas fases e seus pontos continuam com você.`
+    : (foiReiniciado && !js.length ? 'O ranking recomeçou do zero! Escolha o seu nome para jogar. ' : 'O jogo fica salvo neste aparelho. ') + 'O nome aparece no ranking e não pode ser igual ao de outro jogador.';
   $('tituloJogadores').classList.toggle('oculto', !js.length);
   for (const j of js) {
     const b = document.createElement('button'), n = document.createElement('b'), d = document.createElement('span');
@@ -421,16 +420,16 @@ $('btEntrarNome').onclick = async () => {
   const r = await rank.cadastrar(nome, dados.base.dono);
   conferindoNome = false; $('btEntrarNome').disabled = false;
   if (r === 'existe') { erro.textContent = `Já existe um jogador chamado ${nome}. Escolha outro nome.`; tocar.semMunicao(); return; }
-  if (r === 'invalido') { erro.textContent = 'Esse nome não deu certo. Escolha outro.'; return; }
+  if (r === 'invalido') { erro.textContent = 'Esse nome não pode ser usado. Escolha outro.'; return; }
   if (trocaDeNome) {
-    if (r !== 'ok') { erro.textContent = 'Sem internet agora. Tente trocar o nome quando a internet voltar.'; return; }
+    if (r !== 'ok') { erro.textContent = 'Sem internet. Troque o nome quando a conexão voltar.'; return; }
     salvar.renomear(dados, trocaDeNome, nome); dados.rank = 'ok'; dados.enviado = 0;
   } else {
     salvar.entrar(dados, nome); dados.rank = r === 'ok' ? 'ok' : 'pendente';       // sem internet: cadastra no ranking depois
   }
   salvar.gravar(dados); trocaDeNome = null;
   tocar.clique(); $('campoNome').blur(); irParaMenu();
-  if (r !== 'ok') avisoMenu('Sem internet: o nome entra no ranking quando a internet voltar.');
+  if (r !== 'ok') avisoMenu('Sem internet: seu nome entra no ranking quando a conexão voltar.');
 };
 $('campoNome').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('btEntrarNome').click(); } });
 
@@ -512,7 +511,7 @@ async function sincronizarRanking(forcar = false) {
 }
 function textoRankingNaTelaDePontos() {
   const el = $('ptsRanking'); if (!el || $('telaPontos').classList.contains('oculto')) return;
-  if (!navigator.onLine) { el.textContent = 'Sem internet: os pontos sobem para o ranking quando ela voltar.'; return; }
+  if (!navigator.onLine) { el.textContent = 'Sem internet: seus pontos vão para o ranking quando a conexão voltar.'; return; }
   const lista = listaDoRanking(), eu = lista.find(l => l.eu);
   if (!eu) { el.textContent = dados.rank === 'ocupado' ? 'Para entrar no ranking, troque o seu nome no menu.' : ''; return; }
   const acima = lista[eu.pos - 2];
@@ -666,7 +665,7 @@ $('btNova').onclick = () => {
   const b = $('btNova');
   if (b.textContent !== 'Toque de novo para apagar tudo') { b.textContent = 'Toque de novo para apagar tudo'; return; }
   dados = salvar.novaPartida(dados);
-  abrirFases(); avisoTela(`Progresso de ${dados.atual} apagado. Nova partida começando da fase 1.`);
+  abrirFases(); avisoTela(`Progresso de ${dados.atual} apagado. A nova partida começa na fase 1.`);
 };
 $('btRetomar').onclick = () => { tocar.clique(); retomar(); };
 $('btReiniciar').onclick = () => { tocar.clique(); comecarFase(numFase); };
@@ -703,19 +702,19 @@ function aviso(txt, dur = 1.5, pequeno = false) {
 }
 
 const T = movel ? {
-  andar: 'Encoste o dedo no lado ESQUERDO e arraste para andar.',
-  olhar: 'Arraste o dedo no lado DIREITO da tela para olhar e mirar.',
-  atirar: 'Segure ATIRAR e, sem soltar, arraste o dedo: a mira anda junto. O botão TIRO da esquerda também atira.',
-  entrar: 'Este é o tanque! Toque em ENTRAR para pilotar.',
-  noTanque: 'Empurre o joystick para o lado que quer ir: o tanque vira e anda. Arraste à direita para mirar o canhão · ATIRAR dispara · SAIR desce.',
-  golpe: 'Robô bem perto? O botão GOLPE bate de perto e não gasta munição.',
+  andar: 'Arraste o dedo no lado ESQUERDO da tela para andar.',
+  olhar: 'Arraste o dedo no lado DIREITO da tela para mirar.',
+  atirar: 'Segure o botão ATIRAR para disparar. Para mirar atirando, arraste o dedo sem soltar.',
+  entrar: 'Um tanque! Toque em ENTRAR para pilotar.',
+  noTanque: 'No tanque: o joystick dirige, o lado direito da tela mira o canhão, ATIRAR dispara e SAIR desce.',
+  golpe: 'Robô colado em você? Use o GOLPE: ele não gasta munição.',
 } : {
-  andar: 'Use W A S D (ou as setas) para andar.',
-  olhar: 'Clique na tela e mexa o mouse para olhar e mirar.',
-  atirar: 'Segure o botão esquerdo do mouse (ou Espaço) para atirar.',
-  entrar: 'Este é o tanque! Aperte E para entrar.',
-  noTanque: 'W A S D leva o tanque para o lado que você olha · mouse mira o canhão · clique dispara · E para sair.',
-  golpe: 'Robô bem perto? Aperte F (ou botão direito) para dar um golpe.',
+  andar: 'Use as teclas W, A, S, D ou as setas para andar.',
+  olhar: 'Clique na tela e mova o mouse para mirar.',
+  atirar: 'Segure o botão esquerdo do mouse ou a barra de espaço para atirar.',
+  entrar: 'Um tanque! Aperte E para entrar.',
+  noTanque: 'No tanque: W, A, S, D dirigem, o mouse mira o canhão, o clique dispara e E sai.',
+  golpe: 'Robô colado em você? Aperte F ou o botão direito do mouse para dar um golpe.',
 };
 
 function atualizarTutorial(dt) {
@@ -724,7 +723,7 @@ function atualizarTutorial(dt) {
   if (tu.passo === 0) { dica(T.andar, 99); tu.passo = 1; }
   else if (tu.passo === 1 && jog.andado > 4) { dica(T.olhar, 99); tu.passo = 2; }
   else if (tu.passo === 2 && jog.giroTotal > 0.9) { dica(T.atirar, 99); tu.passo = 3; }
-  else if (tu.passo === 3 && jog.tirosDados >= 6) { dica('Munição acaba e cada caixa só dá para pegar uma vez! Amarela = AK. Laranja = canhão do tanque.', 6); tu.passo = 4; }
+  else if (tu.passo === 3 && jog.tirosDados >= 6) { dica('A munição acaba! Pegue as caixas pelo caminho: a amarela é da AK-47 e a laranja é do canhão.', 6); tu.passo = 4; }
 }
 
 // ---------------------------------------------------------------- combate do jogador
@@ -827,7 +826,7 @@ function sairTanque(forcado = false) {
   }
   mundo.limitar(jog.pos, 0.45);
   tanque.vel = 0;
-  if (forcado) dica('O tanque quebrou! Continue a pé com a AK-47.', 4);
+  if (forcado) dica('O tanque quebrou! Continue a pé.', 4);
 }
 function danoTanque(v) {
   if (tanque.desativado) return;
@@ -923,12 +922,28 @@ function atualizarDrones(dt) {
   // ondas disparadas pelo caminho
   for (const o of ondas) if (!o.feita && jog.pos.z < o.gatilhoZ) {
     o.feita = true;
-    for (let i = 0; i < o.n; i++) fila.push({ x: o.x + (Math.random() - 0.5) * 8, z: o.z + (Math.random() - 0.5) * 6 });
-    if (ini.tipo === 'serra') dica('Robôs-serra! Quando o olho deles piscar, saia da frente: eles vêm voando reto.', 5, 'drones');
-    else dica('Robôs voadores! Mire e atire neles.', 3.5, 'drones');
+    // a cada fase a onda é maior e chega de mais lados: pela frente (o ponto da onda), pelos flancos e pelas costas
+    const dif = dificuldadeDaFase(fase.numero), frente = Math.atan2(o.x - jog.pos.x, o.z - jog.pos.z);
+    const LADOS = [0, 1.45, -1.45, Math.PI];
+    for (let i = 0; i < o.n + dif.extra; i++) {
+      const lado = i % dif.lados;
+      if (lado === 0) fila.push({ x: o.x + (Math.random() - 0.5) * 8, z: o.z + (Math.random() - 0.5) * 6, t: 0 });
+      else fila.push({ rel: true, ang: frente + LADOS[lado] + (Math.random() - 0.5) * 0.5, R: 23 + Math.random() * 6, t: 0.5 * i });
+    }
+    // reforço: chega alguns segundos depois, por trás ou pelos lados de onde o jogador estiver
+    for (let i = 0; i < dif.reforco; i++) fila.push({ rel: true, ang: frente + Math.PI + (Math.random() - 0.5) * 2.2, R: 24 + Math.random() * 6, t: 7 + i * 1.6 });
+    if (ini.tipo === 'serra') dica('Robôs-serra! Quando o olho piscar, saia da frente: eles avançam em linha reta.', 5, 'drones');
+    else dica('Robôs à vista! Mire e atire.', 3.5, 'drones');
   }
   let vivos = drones.filter(d => d.ativo).length;
-  while (fila.length && vivos < max) { const f = fila.shift(); criarInimigo(f.x, f.z); vivos++; }
+  for (const f of fila) if (f.t > 0) f.t -= dt;
+  for (let i = 0; i < fila.length && vivos < max;) {
+    const f = fila[i];
+    if (f.t > 0) { i++; continue; }
+    fila.splice(i, 1);
+    if (f.rel) criarInimigo(jog.pos.x + Math.sin(f.ang) * f.R, jog.pos.z + Math.cos(f.ang) * f.R); else criarInimigo(f.x, f.z);
+    vivos++;
+  }
   if (vivos === 0 && drones.length > 20) drones = [];
 
   const alvo = tmpV2;
@@ -1080,8 +1095,8 @@ function atualizarChefe(dt) {
     jog.chefeCp = true; atualizarMarcos(); salvarPartida();
     $('chefe').classList.remove('oculto'); $('nomeChefe').textContent = c.nome.toUpperCase();
     aviso(c.nome + '!', 2.2);
-    if (fase.chefeTipo === 'privada') dica('Quando a lente dele piscar, ele lança os desentupidores: corra para o lado ou fique atrás de uma pedra!', 8, 'chefe');
-    else dica('Quando a tela dele ficar VERMELHA ele vai avançar: corra para o lado! Depois ele fica tonto.', 7, 'chefe');
+    if (fase.chefeTipo === 'privada') dica('Quando a lente dele piscar, ele vai lançar os desentupidores. Corra para o lado ou se esconda atrás de uma pedra!', 8, 'chefe');
+    else dica('Quando a tela dele ficar VERMELHA, ele vai avançar. Corra para o lado! Depois ele fica tonto.', 7, 'chefe');
     tocar.aviso();
     // drones restantes do caminho somem para a luta ficar justa
     for (const d of drones) if (d.ativo) destruirDrone(d, false);
@@ -1141,7 +1156,7 @@ function atualizarChefe(dt) {
     if (c.t <= 0) {
       c.investidas++;
       if (c.fase2 && c.investidas % 2 === 1) { c.estado = 'aviso'; c.t = 0.65; tocar.aviso(); }
-      else { c.estado = 'tonto'; c.t = 1.9; dica('Ele ficou TONTO! Agora é a hora de atirar!', 3, 'tonto'); }
+      else { c.estado = 'tonto'; c.t = 1.9; dica('Ele ficou tonto! Atire agora!', 3, 'tonto'); }
     }
   } else if (c.estado === 'tonto') {
     corTela.setHSL((performance.now() * 0.001) % 1, 0.8, 0.6);
@@ -1204,7 +1219,7 @@ function logicaPrivada(c, dt, A, naArena, alvoX, alvoZ, dx, dz, dist) {
       c.rajadas++;
       if (c.rajadas >= (rapido ? 3 : 2)) {
         c.rajadas = 0; c.estado = 'esfriando'; c.t = rapido ? 2.4 : 2.9;
-        dica('Os jatos da privada esquentaram e ele desceu. Atire agora!', 3.5, 'esfriando');
+        dica('Os jatos esquentaram e ele desceu. Atire agora!', 3.5, 'esfriando');
         // rede de segurança: com pouca munição, cai um caixotinho do lado dele (ninguém fica preso sem bala no chefe)
         if (jog.municao < 20 && !jog.noTanque) { criarDrop(c.pos.x + (jog.pos.x - c.pos.x) * 0.3, c.pos.z + (jog.pos.z - c.pos.z) * 0.3); aviso('Caiu munição!', 1.2, true); }
       } else { c.estado = 'voando'; c.t = rapido ? 0.9 : 1.4; destinoPrivada(c, A, alvoX, alvoZ); }
@@ -1335,10 +1350,10 @@ function perderVida() {
   jog.vidas--; tocar.vida(); estado = 'morto'; soltarTudo(); som.motor(false);
   if (jog.noTanque) { jog.noTanque = false; tanque.g.userData.torre.visible = true; document.body.classList.remove('noTanque'); }
   if (jog.vidas <= 0) {
-    aviso('As quatro vidas acabaram.\nA fase vai recomeçar!', 2.8);
+    aviso('Suas vidas acabaram.\nA fase vai recomeçar!', 2.8);
     agendar(2.8, () => { comecarFase(numFase); });
   } else {
-    aviso(`Você perdeu uma vida!\nRestam ${jog.vidas}`, 2);
+    aviso(`Você perdeu uma vida!\n${jog.vidas === 1 ? 'Resta 1 vida' : 'Restam ' + jog.vidas + ' vidas'}`, 2);
     agendar(1.9, () => { colocarNoCheckpoint(); estado = 'jogando'; aviso('Vamos de novo!', 1.2, true); salvarPartida(); });
   }
 }
@@ -1428,7 +1443,7 @@ function atualizarJogador(dt) {
       if (jog.municao > 0) atirarAK();
       else if (jog.esperaClique <= 0) {
         jog.esperaClique = 0.5; tocar.semMunicao();
-        dica('Sem munição! Use o GOLPE de perto ou pegue uma caixa amarela.', 3);
+        dica('Sem munição! Use o GOLPE ou pegue uma caixa amarela.', 3);
       }
     }
     // câmera: sobe e desce a cada passo, balança de leve para os lados e inclina ao andar de lado
@@ -1473,7 +1488,7 @@ function atualizarJogador(dt) {
     // o canhão NUNCA atira sozinho, nem com o tiro automático ligado: as balas são poucas e quem decide o disparo é o jogador
     if (entrada.atirando && t.espera <= 0) {
       if (jog.balas > 0) atirarCanhao();
-      else if (jog.esperaClique <= 0) { jog.esperaClique = 0.8; tocar.semMunicao(); dica('Sem balas de canhão! Pegue caixas laranja ou saia do tanque.', 3); }
+      else if (jog.esperaClique <= 0) { jog.esperaClique = 0.8; tocar.semMunicao(); dica('Sem balas de canhão! Pegue uma caixa laranja ou saia do tanque.', 3); }
     }
     if (Math.abs(t.vel) > 2 && Math.random() < dt * 9) mundo.soltarChama(t.pos.x + Math.sin(t.rumo) * 2.4 + (Math.random() - 0.5) * 2.6, 0.3, t.pos.z + Math.cos(t.rumo) * 2.4, 1.6, 0.9, 'poeira');
     const treme = Math.abs(t.vel) / vmax;
@@ -1647,7 +1662,7 @@ function abrirPontos() {
   if (novo) tocar.recorde(); else tocar.pegar();
   estado = 'tela';
   mostrarTela('telaPontos');
-  $('ptsRanking').textContent = navigator.onLine ? '' : 'Sem internet: os pontos sobem para o ranking quando ela voltar.';
+  $('ptsRanking').textContent = navigator.onLine ? '' : 'Sem internet: seus pontos vão para o ranking quando a conexão voltar.';
   textoRankingNaTelaDePontos(); sincronizarRanking(true);
 }
 $('btPtsSeguir').onclick = () => { tocar.clique(); abrirMelhoria(); };
@@ -1662,7 +1677,7 @@ function abrirMelhoria() {
     energia: [`Energia: ${en} → ${en + BASE.energiaPorMelhoria}`, 'Você aguenta mais golpes antes de perder uma vida.'],
     dano: [`Dano do tiro: ${dn} → ${dn + BASE.danoAKPorMelhoria}`, tirosRobo(dn + BASE.danoAKPorMelhoria) < tirosRobo(dn)
       ? `Robô pequeno cai com ${tirosRobo(dn + BASE.danoAKPorMelhoria)} tiro${tirosRobo(dn + BASE.danoAKPorMelhoria) > 1 ? 's' : ''} em vez de ${tirosRobo(dn)}. Gasta menos munição.` : 'O chefe cai mais rápido e você gasta menos munição.'],
-    tanque: [`Tanque: ${tq} → ${tq + BASE.resistenciaPorMelhoria}`, 'O tanque aguenta mais pancada antes de quebrar.'],
+    tanque: [`Tanque: ${tq} → ${tq + BASE.resistenciaPorMelhoria}`, 'O tanque aguenta mais ataques antes de quebrar.'],
   };
   const box = $('cartasMelhoria'); box.innerHTML = '';
   for (const m of MELHORIAS) {

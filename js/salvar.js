@@ -23,6 +23,7 @@ function basePadrao() {
     tiroAuto: false,           // atira sozinho quando a mira está em cima do robô
     dono: '',                  // código deste aparelho no ranking (sorteado uma vez): prova que o nome é daqui
     rankCache: { lista: [], quando: 0 },     // última lista do ranking que chegou (aparece mesmo sem internet)
+    reinicio: 0,               // último reinício geral aplicado neste aparelho (ver REINICIO em config.js)
   };
 }
 
@@ -106,6 +107,16 @@ export function renomear(d, antigo, novoNome) {
 }
 
 // temporada nova do ranking (a dificuldade mudou): os recordes guardados deixam de valer
+// Reinício geral: apaga todos os jogadores deste aparelho (nomes, fases, recordes e partidas). O som e os ajustes ficam.
+export function conferirReinicio(d, numero) {
+  if ((d.base.reinicio || 0) >= numero) return false;
+  const tinha = Object.keys(d.base.perfis).length > 0 || !!d.base.herdado;
+  d.base.perfis = {}; d.base.atual = null; d.base.herdado = null; d.base.rankCache = { lista: [], quando: 0 }; d.base.reinicio = numero;
+  try { localStorage.removeItem(ANTIGA); } catch (e) { /* segue */ }
+  gravar(d);
+  return tinha;
+}
+
 export function conferirTemporada(d, temporada) {
   let mudou = false;
   for (const n in d.base.perfis) { const p = d.base.perfis[n]; if ((p.temporada || 1) < temporada) { p.recordes = {}; p.enviado = 0; p.temporada = temporada; mudou = true; } }

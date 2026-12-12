@@ -1,4 +1,4 @@
-# Batalha na Floresta (versão 0.8.1, 12/12/2026)
+# Batalha na Floresta (versão 0.9.0, 12/12/2026)
 
 O jogo se chamava "Cameraman: Batalha na Floresta" até a versão 0.6.2. A pasta, o repositório e o endereço continuam `cameraman`,
 para não quebrar o aplicativo já instalado nos aparelhos.
@@ -87,6 +87,12 @@ F ou botão direito = golpe, E = tanque, P ou Esc = pausa.
 - **Tanque:** a pé, os robôs tiram energia do jogador; dentro do tanque, tiram resistência do tanque. Tanque com resistência
   zerada desliga, o jogador desce e continua a pé.
 
+## O que mudou na versão 0.9.0
+
+- Textos revisados (dicas curtas, em português do dia a dia). O aviso de que a árvore caiu saiu; ficou só o da bola de fogo no céu. Não se usa "picada": é estrada.
+- Dificuldade crescente por fase (`dificuldadeDaFase` em `js/config.js`): ondas maiores, vindas da frente, dos lados e, mais adiante, das costas, com reforço alguns segundos depois. A fase 1 não mudou; a fase 2 passou de 13 para 18 robôs, mais fortes e rápidos, até 5 ao mesmo tempo.
+- Reinício geral (`REINICIO` em `js/config.js` e `conferirReinicio` em `js/salvar.js`): os jogadores guardados em cada aparelho são apagados uma vez e cada um escolhe o nome de novo. A tabela do ranking foi esvaziada e a temporada passou para 2.
+
 ## O que mudou na versão 0.8.1
 
 - Aliado refeito: corpo em proporção de gente, terno grafite risca de giz, camisa, gravata e sapato; cabeça de câmera de segurança com quebra-sol, lente de vidro e cabo; pernas com joelho que dobra ao andar; escopeta de bomba com madeira. Modelo próprio, nada copiado de imagem da internet.
@@ -109,8 +115,8 @@ F ou botão direito = golpe, E = tanque, P ou Esc = pausa.
 - Pontuação, relógio, estrelas e recorde por fase; tela de resultado antes da melhoria; botão para repetir a fase.
 - Painel de munição sempre à vista; munição mais escassa a cada fase; caixa só aparece quando dá para pegar.
 - Melhorias mais fortes e com o efeito escrito na carta.
-- Fase 2 pronta: fim de tarde, picada estreita, pátio com o tanque, trilho de trem abandonado com vagão, estação, bifurcação
-  (picada à esquerda ou trilho à direita; a árvore cai num dos dois), riacho com pontilhão de madeira e arena com pedras de abrigo.
+- Fase 2 pronta: fim de tarde, estrada estreita, pátio com o tanque, trilho de trem abandonado com vagão, estação, bifurcação
+  (estrada à esquerda ou trilho à direita; a árvore cai num dos dois), riacho com pontilhão de madeira e arena com pedras de abrigo.
   Robô pequeno novo, o robô-serra: rodeia de longe, o olho pisca e ele passa voando reto. Chefe: Cameraman na Privada, que voa
   rápido, avisa com a lente piscando, lança dois desentupidores com espinhos (param nas pedras) e, depois de duas rajadas, desce
   para esfriar os jatos e leva dano maior. Com metade da energia fica mais rápido e passa a três rajadas.

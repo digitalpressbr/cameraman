@@ -3,7 +3,7 @@
 // "implementada: false" = fase planejada, ainda em construção.
 // "referencia" = imagem de consulta em Jogos\cameraman-referencias (fora do jogo; ver docs/referencias-visuais.md).
 
-export const VERSAO = '0.8.1';
+export const VERSAO = '0.9.0';
 
 export const BASE = {
   energiaJogador: 100,
@@ -55,7 +55,20 @@ export function municaoDaFase(n) {
 
 // Pontuação: robôs derrubados, chefe, vidas que sobraram, pontaria e tempo (quanto mais rápido, mais pontos).
 // Temporada do ranking online: sobe quando a dificuldade muda (zera o ranking e os recordes guardados nos aparelhos).
-export const TEMPORADA = 1;
+export const TEMPORADA = 2;
+// Reinício geral: quando este número sobe, os jogadores guardados em cada aparelho são apagados e cada um escolhe o nome de novo
+// (o som e os ajustes ficam). Sobe junto com a limpeza da tabela do ranking no servidor.
+export const REINICIO = 2;
+
+// Dificuldade: a cada fase as ondas de robôs ficam maiores, chegam de mais lados e ganham reforço.
+export function dificuldadeDaFase(n) {
+  const k = Math.max(0, Math.min(9, n - 1));
+  return {
+    extra: [0, 1, 1, 2, 2, 3, 3, 4, 4, 5][k],          // robôs a mais em cada onda
+    lados: [1, 3, 3, 4, 4, 4, 4, 4, 4, 4][k],          // de quantos lados a onda chega: frente, direita, esquerda, costas
+    reforco: [0, 0, 1, 1, 2, 2, 2, 3, 3, 3][k],        // robôs que chegam alguns segundos depois, por trás
+  };
+}
 export const PONTOS = {
   robo: 100, roboGolpe: 150, roboAliado: 40,   // robô derrubado com tiro / com o golpe de perto / pelo aliado
   chefe: 1000, chefePorFase: 250,
@@ -72,7 +85,7 @@ export const FASES = [
     numero: 1, referencia: 'fase-01-tv-man-roxo.jpg', implementada: true,
     chefe: 'TV Man Roxo Menor',
     resumo: 'Voa baixo, se aproxima e ataca com duas lâminas.',
-    lugar: 'Trilha da clareira',
+    lugar: 'Estrada da clareira',
     cenario: { ceu: 0x8fc4ee, nevoa: 0xa9c9a0, chao: 0x5d7a3a, caminho: 0x967854, ceuFoto: { horizonte: 0xc7cad4 } },
     inimigos: { energia: 30, velocidade: 4.2, dano: 8, maxSimultaneos: 4 },
     chefeTipo: 'tvRoxo',
@@ -83,7 +96,7 @@ export const FASES = [
   {
     numero: 2, referencia: null, implementada: true,
     chefe: 'Cameraman na Privada',
-    resumo: 'Cabeça de câmera numa privada voadora; rápido, lança dois desentupidores com espinhos.',
+    resumo: 'Robô com cabeça de câmera numa privada voadora. É rápido e lança dois desentupidores com espinhos.',
     lugar: 'Trilho abandonado',
     // fim de tarde: luz dourada, mata mais fechada e seca, trilha estreita, trilho de trem e riacho
     cenario: {
@@ -93,66 +106,66 @@ export const FASES = [
       mata: { pinho: 0.3, tom: [1.06, 0.86, 0.62], capim: [1.0, 0.86, 0.6] },
       tomChao: 0xe6c79a,
     },
-    inimigos: { tipo: 'serra', energia: 28, velocidade: 5.2, dano: 9, maxSimultaneos: 4 },
+    inimigos: { tipo: 'serra', energia: 32, velocidade: 5.5, dano: 10, maxSimultaneos: 5 },
     chefeTipo: 'privada',
     chefeDados: { energia: 760, dano: 16, velocidadeTiro: 17 },
-    tempoAlvo: 480, estrelas: [3800, 5400],
+    tempoAlvo: 520, estrelas: [4200, 5900],
   },
   {
     numero: 3, referencia: 'fase-03-caixa-de-som-gigante.png', implementada: false,
     chefe: 'Caixa de Som Gigante',
-    resumo: 'Ondas sonoras; na 2ª etapa um braço cai e vira linha elétrica (tira energia; desativa o tanque).',
+    resumo: 'Ataca com ondas sonoras. Na segunda etapa, um braço cai e vira um fio elétrico no chão: encostar tira energia e desliga o tanque.',
     cenario: { ceu: 0x9cb8d0, nevoa: 0x9db594, chao: 0x546f33, caminho: 0x806446 },
-    inimigos: { energia: 34, velocidade: 4.7, dano: 9, maxSimultaneos: 4 },
+    inimigos: { energia: 36, velocidade: 5.6, dano: 11, maxSimultaneos: 5 },
   },
   {
     numero: 4, referencia: null, implementada: false,
     chefe: 'TV Man de Cabeça Destacável',
     resumo: 'A cabeça voa sozinha, desvia de alguns tiros e tem duas torretas de laser.',
     cenario: { ceu: 0x93aec8, nevoa: 0x96ad8e, chao: 0x506a31, caminho: 0x7c6043 },
-    inimigos: { energia: 36, velocidade: 4.9, dano: 10, maxSimultaneos: 5 },
+    inimigos: { energia: 38, velocidade: 5.8, dano: 11, maxSimultaneos: 6 },
   },
   {
     numero: 5, referencia: 'fase-05-tv-man-espadachim.webp', implementada: false,
     chefe: 'TV Man Espadachim',
-    resumo: 'Dois emissores de laser, espada grande, ataque giratório e defesa que rebate tiros.',
+    resumo: 'Tem dois emissores de laser e uma espada grande. Ataca girando e rebate os tiros quando se defende.',
     cenario: { ceu: 0xc9a98a, nevoa: 0xb3a68a, chao: 0x5a6a30, caminho: 0x86684a },
-    inimigos: { energia: 38, velocidade: 5.1, dano: 10, maxSimultaneos: 5 },
+    inimigos: { energia: 40, velocidade: 6.0, dano: 12, maxSimultaneos: 6 },
   },
   {
     numero: 6, referencia: 'fase-06-gigante-das-lanternas.png', implementada: false,
     chefe: 'Gigante das Lanternas',
-    resumo: 'Lanternas e quatro televisores; luz suave que atrapalha a visão e depois um soco.',
+    resumo: 'Robô grande com lanternas e quatro televisores. Solta uma luz que atrapalha a visão e depois dá um soco.',
     cenario: { ceu: 0x6f7f9c, nevoa: 0x6f7d78, chao: 0x44582b, caminho: 0x6e5640 },
-    inimigos: { energia: 40, velocidade: 5.3, dano: 11, maxSimultaneos: 5 },
+    inimigos: { energia: 42, velocidade: 6.1, dano: 12, maxSimultaneos: 6 },
   },
   {
     numero: 7, referencia: null, implementada: false,
     chefe: 'TV Man Transformador',
-    resumo: 'Visual de caixa de som com duas espadas laser para ataques de perto.',
+    resumo: 'Parece uma caixa de som e ataca de perto com duas espadas laser.',
     cenario: { ceu: 0x8fa7bd, nevoa: 0x8ea486, chao: 0x4d652f, caminho: 0x795e43 },
-    inimigos: { energia: 42, velocidade: 5.5, dano: 11, maxSimultaneos: 5 },
+    inimigos: { energia: 44, velocidade: 6.3, dano: 13, maxSimultaneos: 7 },
   },
   {
     numero: 8, referencia: null, implementada: false,
     chefe: 'Titã Cameraman',
-    resumo: 'Cameraman gigante que voa, usa lança-chamas, golpe de braço e arma de disparos.',
+    resumo: 'Cameraman gigante que voa e ataca com lança-chamas, golpes de braço e tiros.',
     cenario: { ceu: 0xd4a27a, nevoa: 0xb59a7c, chao: 0x56622d, caminho: 0x83654a },
-    inimigos: { energia: 44, velocidade: 5.7, dano: 12, maxSimultaneos: 5 },
+    inimigos: { energia: 46, velocidade: 6.4, dano: 13, maxSimultaneos: 7 },
   },
   {
     numero: 9, referencia: null, implementada: false,
     chefe: 'TV Man Comandante',
-    resumo: 'Invoca robôs aéreos atiradores (limite de ajudantes); vencer o comandante desliga todos.',
+    resumo: 'Chama robôs voadores que atiram. Vencer o comandante desliga todos eles.',
     cenario: { ceu: 0x7d8fb0, nevoa: 0x7f9180, chao: 0x48602c, caminho: 0x735a41 },
-    inimigos: { energia: 46, velocidade: 5.9, dano: 12, maxSimultaneos: 5 },
+    inimigos: { energia: 48, velocidade: 6.6, dano: 14, maxSimultaneos: 7 },
   },
   {
     numero: 10, referencia: 'fase-10-tita-speakerman.png', implementada: false,
     chefe: 'Titã Speakerman',
-    resumo: 'Chefe final preto e vermelho, caixas de som e guitarra-machado que divide o campo com uma barreira.',
+    resumo: 'Chefe final preto e vermelho, com caixas de som e uma guitarra-machado que divide o campo com uma barreira.',
     cenario: { ceu: 0x5b4a5e, nevoa: 0x6b5a5a, chao: 0x403f28, caminho: 0x5e4a3a },
-    inimigos: { energia: 50, velocidade: 6.1, dano: 13, maxSimultaneos: 5 },
+    inimigos: { energia: 52, velocidade: 6.8, dano: 15, maxSimultaneos: 8 },
     mensagemFinal: 'Parabéns, Theo! Você salvou a floresta!',
   },
 ];

@@ -48,15 +48,15 @@ export const DESENHO_FASE1 = {
   ],
 };
 
-// Desenho da fase 2: picada estreita no meio da mata, pátio do trilho de trem abandonado, a reta do trilho,
-// a estação velha (bifurcação: seguir o trilho ou entrar na picada), o pontilhão do riacho e a clareira das pedras.
+// Desenho da fase 2: estrada estreita no meio da mata, pátio do trilho de trem abandonado, a reta do trilho,
+// a estação velha (bifurcação: seguir o trilho ou entrar na estrada), o pontilhão do riacho e a clareira das pedras.
 const TRILHO = { ax: -26, az: -58, ux: 0.6644, uz: -0.7474 };            // linha do trem: passa pelo pátio e pela estação
 const noTrilho = d => ({ x: +(TRILHO.ax + TRILHO.ux * d).toFixed(2), z: +(TRILHO.az + TRILHO.uz * d).toFixed(2) });
 export const DESENHO_FASE2 = {
   formas: [
     c(0, 0, 8), s(0, 0, -10, -22, 3.5), s(-10, -22, -24, -34, 3.5), s(-24, -34, -26, -58, 3.5),
     c(-26, -58, 9.5), s(-26, -58, 22, -112, 4.6), c(22, -112, 8.5),
-    s(22, -112, 6, -122, 4.4), s(6, -122, -2, -142, 4.4), s(-2, -142, 10, -160, 4.4),                 // ramo esquerdo: picada na mata
+    s(22, -112, 6, -122, 4.4), s(6, -122, -2, -142, 4.4), s(-2, -142, 10, -160, 4.4),                 // ramo esquerdo: estrada na mata
     s(22, -112, 35.29, -126.95, 4.4), s(35.29, -126.95, 28, -150, 4.4), s(28, -150, 10, -160, 4.4),   // ramo direito: segue o trilho
     c(10, -160, 8), s(10, -160, 0, -192, 4.3), c(0, -214, 24),
   ],
@@ -68,8 +68,8 @@ export const DESENHO_FASE2 = {
   bifurcacao: {
     gatilhoZ: -98,
     arvores: [
-      { x: 9.33, z: -112.49, ang: 1.0122, ramo: 'esquerdo', msg: 'A árvore caiu e fechou a picada da esquerda. Siga pelo trilho, à direita!' },
-      { x: 34.02, z: -116.03, ang: 2.415, ramo: 'direito', msg: 'A árvore caiu em cima do trilho. Entre pela picada da esquerda!' },
+      { x: 9.33, z: -112.49, ang: 1.0122, ramo: 'esquerdo' },
+      { x: 34.02, z: -116.03, ang: 2.415, ramo: 'direito' },
     ],
   },
   arvoresDecorativas: [{ x: 10.5, z: -183, ang: 0, gatilhoZ: -166 }],
