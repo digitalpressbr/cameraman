@@ -91,6 +91,43 @@ export function criarCameraman(corLuz = CORES.ciano, corCorpo = CORES.terno) {
   return g;
 }
 
+// Braços dobrados no cotovelo segurando uma arma com as duas mãos (aliado).
+// Cada braço vai do ombro até o ponto de pegada; o cotovelo é calculado para o braço nunca atravessar
+// o corpo nem a arma. A mão fica do lado de fora da peça, em cor clara, para se destacar.
+function bracoAte(g, ombro, mao, a, b, polo, mManga, mJunta, mLuva) {
+  const dir = new THREE.Vector3().subVectors(mao, ombro);
+  const d = Math.min(dir.length(), a + b - 0.002); dir.normalize();
+  const x = (a * a - b * b + d * d) / (2 * d), h = Math.sqrt(Math.max(0, a * a - x * x));
+  const p = polo.clone().addScaledVector(dir, -polo.dot(dir)).normalize();
+  const cot = ombro.clone().addScaledVector(dir, x).addScaledVector(p, h);
+  const pulso = cot.clone().lerp(mao, 0.86);
+  g.add(malha(esf(0.095, 8), mJunta, ombro.x, ombro.y, ombro.z));
+  g.add(capEntre(ombro, cot, 0.075, mManga, 8));
+  g.add(malha(esf(0.07, 8), mJunta, cot.x, cot.y, cot.z));
+  g.add(capEntre(cot, pulso, 0.062, mManga, 8));
+  g.add(malha(esf(0.066, 8), mLuva, mao.x, mao.y, mao.z));
+}
+export function armarAliado(g, corCorpo) {
+  const u = g.userData;
+  u.braçoE.visible = false; u.braçoD.visible = false;
+  const conj = new THREE.Group(); g.add(conj);
+  const mManga = mat(corCorpo, { metal: 0.25, rugosidade: 0.6 });
+  const mJunta = mat(CORES.metalClaro, { metal: 0.5, rugosidade: 0.4 });
+  const mLuva = mat(0x9aa3ad, { metal: 0.55, rugosidade: 0.32 });
+  // escopeta debaixo do braço direito, apontando para a frente e um pouco para dentro
+  const esc = criarEscopeta(); esc.scale.setScalar(0.8);
+  const giro = 0.35, base = V(0.19, 1.0, -0.25);
+  esc.position.copy(base); esc.rotation.y = giro; conj.add(esc);
+  const naArma = (x, y, z) => V(base.x + (x * Math.cos(giro) + z * Math.sin(giro)) * 0.8, base.y + y * 0.8, base.z + (-x * Math.sin(giro) + z * Math.cos(giro)) * 0.8);
+  const maoD = naArma(0.075, -0.07, 0.0);        // mão direita por fora da coronha, perto do gatilho
+  const maoE = naArma(-0.085, -0.09, -0.35);     // mão esquerda por fora da bomba
+  bracoAte(conj, V(0.32, 1.08, 0), maoD, 0.3, 0.3, V(0.6, -0.5, 0.6), mManga, mJunta, mLuva);
+  bracoAte(conj, V(-0.32, 1.08, 0), maoE, 0.36, 0.38, V(-0.5, -0.85, 0.1), mManga, mJunta, mLuva);
+  u.conjunto = conj;
+  u.boca = naArma(0, 0, -0.72);
+  return conj;
+}
+
 export function criarEscopeta() {
   const g = new THREE.Group();
   const mMetal = mat(0x1b1d21, { metal: 0.6, rugosidade: 0.3 });
@@ -258,7 +295,7 @@ export function criarTanque() {
 // ---------------- Arma e mãos em primeira pessoa
 export function criarAK() {
   const g = new THREE.Group();
-  const mPreto = mat(0x1c1e22, { metal: 0.6, rugosidade: 0.3 });
+  const mPreto = mat(0x26292e, { metal: 0.7, rugosidade: 0.25 });
   const mMad = mat(0x9a5f2c, { metal: 0, rugosidade: 0.65 });
   g.add(malha(caixaRedonda(0.07, 0.09, 0.42, 0.02), mPreto, 0, 0, -0.05));          // corpo
   g.add(malha(caixaRedonda(0.075, 0.07, 0.24, 0.025), mMad, 0, -0.01, -0.36));       // guarda-mão
@@ -277,13 +314,80 @@ export function criarAK() {
   return g;
 }
 
-export function criarMao(lado = 1) {
+// Mãos em primeira pessoa. Cores bem diferentes da arma (luva de aço claro, punho branco da camisa,
+// manga azul-escura) para a mão nunca "sumir" dentro da AK. Os dedos ficam do lado de fora do cabo e do
+// guarda-mão, com uma pequena folga, envolvendo a peça sem atravessá-la.
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const _cima = new THREE.Vector3(0, 1, 0);
+function capEntre(a, b, r, m, seg = 6) {
+  const dir = new THREE.Vector3().subVectors(b, a);
+  const len = Math.max(0.0005, dir.length());
+  const o = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 2, seg), m);
+  o.position.copy(a).add(b).multiplyScalar(0.5);
+  o.quaternion.setFromUnitVectors(_cima, dir.normalize());
+  return o;
+}
+function matMaos() {
+  return {
+    luva: mat(0x9aa3ad, { metal: 0.55, rugosidade: 0.32 }),
+    junta: mat(0x606873, { metal: 0.5, rugosidade: 0.4 }),
+    camisa: mat(0xeef0f2, { metal: 0, rugosidade: 0.85 }),
+    manga: mat(0x323c4c, { metal: 0.1, rugosidade: 0.8 }),
+    luz: mat(CORES.ciano, { brilho: true }),
+  };
+}
+// punho da camisa + manga saindo do pulso na direção do corpo (some fora da tela)
+function antebraco(g, M, pulso, dir) {
+  dir = dir.clone().normalize();
+  g.add(capEntre(pulso, pulso.clone().addScaledVector(dir, 0.045), 0.036, M.junta));
+  g.add(capEntre(pulso.clone().addScaledVector(dir, 0.06), pulso.clone().addScaledVector(dir, 0.1), 0.045, M.camisa, 10));
+  g.add(capEntre(pulso.clone().addScaledVector(dir, 0.13), pulso.clone().addScaledVector(dir, 0.9), 0.055, M.manga, 10));
+}
+
+// Mãos segurando a AK (filhas da arma: andam junto no recuo, no passo e na mira).
+export function criarMaosAK() {
+  const M = matMaos();
+  // mão direita no cabo (o grupo acompanha a inclinação do cabo)
+  const d = new THREE.Group(); d.position.set(0, -0.1, 0.06); d.rotation.x = -0.35;
+  d.add(malha(caixaRedonda(0.028, 0.105, 0.082, 0.012, 2), M.luva, 0.044, -0.004, 0.01));      // palma, lado direito do cabo
+  d.add(malha(caixaRedonda(0.004, 0.06, 0.018, 0.002, 1), M.luz, 0.059, 0.0, 0.012));          // filete de luz nas costas da mão
+  for (let i = 0; i < 4; i++) {
+    const y = 0.04 - i * 0.026, r = i === 3 ? 0.0095 : 0.011;
+    d.add(capEntre(V(0.046, y, -0.026), V(0.032, y, -0.046), r, M.luva));                    // falange de cima
+    d.add(malha(esf(r * 1.05, 6), M.junta, 0.03, y, -0.047));                                 // junta
+    d.add(capEntre(V(0.024, y, -0.05), V(-0.026, y, -0.043), r, M.luva));                     // dedo dando a volta na frente
+  }
+  d.add(capEntre(V(0.04, 0.05, 0.046), V(-0.036, 0.046, 0.04), 0.012, M.luva));               // polegar por trás do cabo
+  d.add(capEntre(V(-0.04, 0.046, 0.036), V(-0.041, 0.04, -0.005), 0.011, M.luva));            // ponta do polegar do lado esquerdo
+  antebraco(d, M, V(0.05, -0.07, 0.05), V(0.5, -0.7, 1));
+
+  // mão esquerda por baixo do guarda-mão: palma embaixo, dedos subindo pelo lado direito, polegar no esquerdo
+  const e = new THREE.Group(); e.position.set(0, -0.01, -0.36);
+  e.add(malha(caixaRedonda(0.07, 0.024, 0.1, 0.011, 2), M.luva, -0.006, -0.05, 0.005));
+  e.add(malha(caixaRedonda(0.05, 0.004, 0.02, 0.002, 1), M.luz, -0.01, -0.063, 0.02));
+  for (let i = 0; i < 4; i++) {
+    const z = 0.035 - i * 0.023, r = i === 3 ? 0.0095 : 0.011;
+    e.add(capEntre(V(0.03, -0.052, z), V(0.05, -0.03, z), r, M.luva));
+    e.add(malha(esf(r * 1.05, 6), M.junta, 0.051, -0.028, z));
+    e.add(capEntre(V(0.051, -0.022, z), V(0.05, 0.012, z - 0.004), r, M.luva));
+  }
+  e.add(capEntre(V(-0.036, -0.05, 0.04), V(-0.049, -0.03, 0.004), 0.012, M.luva));             // polegar
+  antebraco(e, M, V(-0.022, -0.066, 0.055), V(0.17, -0.9, 1));
+  // gira a mão em volta do guarda-mão: palma no lado esquerdo-de-baixo (o lado que a câmera vê),
+  // dedos por baixo até o lado direito; um pouco afastada para não encostar nos cantos
+  e.rotation.z = -0.9; e.position.x -= 0.007; e.position.y -= 0.006;
+  return { d, e };
+}
+
+// Punho fechado com antebraço (golpe de perto e alavancas do tanque).
+export function criarPunhoFechado(lado = -1) {
+  const M = matMaos();
   const g = new THREE.Group();
-  const mLuva = mat(0x3c414a, { metal: 0.5, rugosidade: 0.4 });
-  const mManga = mat(CORES.terno, { metal: 0.2, rugosidade: 0.7 });
-  g.add(malha(caixaRedonda(0.09, 0.07, 0.11, 0.03), mLuva));
-  for (let i = 0; i < 4; i++) g.add(malha(cap(0.014, 0.05, 4), mLuva, -0.03 + i * 0.02, 0.0, -0.075));
-  const manga = malha(cap(0.05, 0.3, 6), mManga, 0.02 * lado, -0.02, 0.22); manga.rotation.x = Math.PI / 2; g.add(manga);
+  g.add(malha(caixaRedonda(0.085, 0.075, 0.085, 0.024, 2), M.luva));
+  for (let i = 0; i < 4; i++) g.add(malha(esf(0.014, 6), M.junta, -0.03 + i * 0.02, 0.018, -0.045));   // nós dos dedos
+  g.add(capEntre(V(0.045 * -lado, -0.012, 0.02), V(0.035 * -lado, -0.01, -0.035), 0.013, M.luva));      // polegar
+  g.add(malha(caixaRedonda(0.004, 0.04, 0.03, 0.002, 1), M.luz, 0.044 * lado, 0.005, 0.01));
+  antebraco(g, M, V(0, -0.02, 0.05), V(0.35 * lado, -0.45, 1));
   return g;
 }
 
@@ -294,8 +398,15 @@ export function criarPainelTanque() {
   for (const x of [-0.35, 0.35]) {
     const mostr = malha(cil(0.07, 0.07, 0.02, 16), mat(0x9dff8a, { brilho: true }), x, -0.33, -0.55); g.add(mostr);
   }
-  const alavE = malha(cap(0.02, 0.16, 4), mat(0x15171a), -0.15, -0.28, -0.45); alavE.rotation.x = -0.4;
-  const alavD = alavE.clone(); alavD.position.x = 0.15;
+  const alav = (lado) => {
+    const a = new THREE.Group(); a.position.set(0.15 * lado, -0.36, -0.45); a.rotation.x = -0.4;
+    a.add(malha(cap(0.018, 0.14, 4), mat(0x15171a), 0, 0.07, 0));
+    a.add(malha(esf(0.028, 8), mat(0xc0392b), 0, 0.2, 0));                        // ponta vermelha da alavanca
+    const p = criarPunhoFechado(lado); p.position.set(0, 0.13, 0.005); p.rotation.x = 0.4; p.scale.setScalar(0.85);
+    a.add(p);
+    return a;
+  };
+  const alavE = alav(-1), alavD = alav(1);
   g.add(alavE, alavD);
   const cano = malha(cil(0.045, 0.06, 2.6, 10), mat(CORES.olivaEscuro, { metal: 0.35, rugosidade: 0.6 }), 0, -0.36, -2.6); cano.rotation.x = Math.PI / 2;
   g.add(cano);

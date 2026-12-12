@@ -6,7 +6,7 @@ import * as som from './som.js';
 import { tocar } from './som.js';
 import { entrada, montarControles, lerMovimento, soltarTudo, tocaTela } from './controles.js';
 import { criarMundo } from './mundo.js';
-import { criarCameraman, criarEscopeta, criarDrone, criarTVManRoxo, criarTanque, criarAK, criarMao, criarPainelTanque, mat, texturaBola } from './modelos.js';
+import { criarCameraman, armarAliado, criarDrone, criarTVManRoxo, criarTanque, criarAK, criarMaosAK, criarPunhoFechado, criarPainelTanque, mat, texturaBola } from './modelos.js';
 
 window.__cmIniciado = true;
 const $ = id => document.getElementById(id);
@@ -43,9 +43,9 @@ cenaVM.add(new THREE.HemisphereLight(0xeaf4ff, 0x404a3a, 1.7));
 const solVM = new THREE.DirectionalLight(0xffffff, 1.4); solVM.position.set(1, 2, 1); cenaVM.add(solVM);
 const armaVM = new THREE.Group(); cenaVM.add(armaVM);
 const ak = criarAK(); ak.scale.setScalar(0.68); armaVM.add(ak);
-const maoD = criarMao(1); maoD.position.set(0, -0.13, 0.07); maoD.rotation.set(-0.3, 0.4, 0); ak.add(maoD);
-const maoE = criarMao(-1); maoE.position.set(0, -0.07, -0.36); maoE.rotation.set(0, -0.6, 0); ak.add(maoE);
-const punho = criarMao(-1); punho.visible = false; cenaVM.add(punho);
+const maos = criarMaosAK(); ak.add(maos.d, maos.e);          // mãos presas à arma: andam juntas, sem atravessá-la
+const punho = criarPunhoFechado(-1); punho.visible = false; cenaVM.add(punho);   // mão esquerda do golpe
+const luzLado = new THREE.DirectionalLight(0xcfe6ff, 0.7); luzLado.position.set(-2, 0.5, 0.5); cenaVM.add(luzLado);
 const painel = criarPainelTanque(); painel.visible = false; cenaVM.add(painel);
 
 function redimensionar() {
@@ -160,8 +160,7 @@ function montarFase(n) {
 
   // aliado com escopeta
   const ag = criarCameraman(0xffc04a, 0x2d3b52);
-  const esc = criarEscopeta(); esc.position.set(0.14, 0.98, -0.4); ag.add(esc);
-  ag.userData.braçoE.rotation.set(-1.25, 0, 0.35); ag.userData.braçoD.rotation.set(-1.3, 0, -0.1);
+  armarAliado(ag, 0x2d3b52);      // braços dobrados segurando a escopeta com as duas mãos
   cena.add(ag);
   aliado = { g: ag, pos: ag.position, yaw: 0, espera: 1, idx: 0, anim: 0, clarao: 0 };
 
@@ -785,7 +784,7 @@ function atualizarAliado(dt) {
       const boca = tmpV.set(a.pos.x - Math.sin(a.yaw) * 0.9, 1.0, a.pos.z - Math.cos(a.yaw) * 0.9);
       const centro = alvo.tipo === 'chefe' ? tmpV2.set(alvo.pos.x, alvo.pos.y + 1.8, alvo.pos.z) : tmpV2.copy(alvo.pos);
       for (let i = 0; i < 3; i++) traco(boca, new THREE.Vector3(centro.x + (Math.random() - 0.5) * 1.2, centro.y + (Math.random() - 0.5) * 1.2, centro.z + (Math.random() - 0.5) * 1.2), 0xffb060);
-      a.clarao = 0.06;
+      a.clarao = 0.12;
       if (Math.random() < 0.75) causarDano(alvo, alvo.tipo === 'chefe' ? 5 : BASE.danoAliado, centro, 'aliado');
     }
   }
@@ -795,6 +794,8 @@ function atualizarAliado(dt) {
   u.pernaD.rotation.x = andando ? -Math.sin(a.anim) * 0.5 : 0;
   a.g.rotation.y += ((a.yaw - a.g.rotation.y + Math.PI * 3) % (Math.PI * 2) - Math.PI) * Math.min(1, dt * 8);
   a.g.position.y = andando ? Math.abs(Math.sin(a.anim)) * 0.05 : 0;
+  a.clarao = Math.max(0, a.clarao - dt);
+  u.conjunto.position.z = a.clarao * 0.6;                      // coice da escopeta: braços e arma recuam juntos
 }
 
 // ---------------------------------------------------------------- jogador
@@ -830,6 +831,8 @@ function atualizarJogador(dt) {
   const gx = entrada.olharX * sens, gy = entrada.olharY * sens;
   entrada.olharX = entrada.olharY = 0;
   jog.giroTotal += Math.abs(gx) + Math.abs(gy);
+  jog.balX = THREE.MathUtils.clamp((jog.balX || 0) + gx * 0.5, -0.07, 0.07);
+  jog.balY = THREE.MathUtils.clamp((jog.balY || 0) + gy * 0.5, -0.05, 0.05);
 
   if (entrada.acao) {
     entrada.acao = false;
@@ -930,12 +933,19 @@ function atualizarVM(dt) {
   const bob = Math.sin(jog.passo) * 0.012 * mexendo;
   if (!noT) {
     jog.golpeAnim = Math.max(0, jog.golpeAnim - dt);
-    const g = jog.golpeAnim > 0 ? Math.sin((1 - jog.golpeAnim / 0.3) * Math.PI) : 0;
-    ak.position.set(0.2 + g * 0.08, -0.2 + bob - g * 0.15, -0.44 + jog.recuo * 0.03);
-    ak.rotation.set(jog.recuo * 0.06 - g * 0.5, 0.05, g * 0.3);
-    punho.visible = g > 0.01;
-    punho.position.set(-0.12 + g * 0.08, -0.25 + g * 0.1, -0.25 - g * 0.35);
-    punho.rotation.set(0, 0, 0);
+    // golpe: a arma desce para a direita, a mão esquerda solta o guarda-mão e o punho vai à frente
+    const k = jog.golpeAnim > 0 ? 1 - jog.golpeAnim / 0.3 : 0;
+    const desvia = jog.golpeAnim > 0 ? Math.min(1, Math.sin(k * Math.PI) * 1.6) : 0;
+    const soco = jog.golpeAnim > 0 ? Math.sin(Math.min(1, k * 1.25) * Math.PI) : 0;
+    ak.position.set(0.17 + desvia * 0.14, -0.175 + bob - desvia * 0.18, -0.44 + jog.recuo * 0.03);
+    ak.rotation.set(jog.recuo * 0.06 - desvia * 0.35, 0.1 + desvia * 0.25, -desvia * 0.45);
+    maos.e.visible = desvia < 0.35;
+    punho.visible = !maos.e.visible;
+    punho.position.set(-0.2 + soco * 0.14, -0.26 + soco * 0.12, -0.3 - soco * 0.3);
+    punho.rotation.set(0.2 - soco * 0.2, -0.2 + soco * 0.2, 0);
+    // balanço: a arma fica um pouco para trás quando a mira gira
+    jog.balX *= Math.max(0, 1 - dt * 7); jog.balY *= Math.max(0, 1 - dt * 7);
+    armaVM.rotation.set(jog.balY, jog.balX, 0);
     const cl = ak.userData.clarao;
     cl.visible = jog.recuo > 0.65; cl.rotation.z = Math.random() * 6;
   } else {
