@@ -1110,6 +1110,7 @@ function atualizarJogador(dt) {
     const t = tanque, vmax = BASE.velocidadeTanque;
     jog.yaw -= gx; jog.pitch = THREE.MathUtils.clamp(jog.pitch - gy, -0.12, 0.32);
     let alvoVel = 0;
+    const rumoAntes = t.rumo;
     if (forca > 0.12) {
       const desejado = jog.yaw - Math.atan2(mv.x, mv.y);
       let dif = difAng(desejado, t.rumo);
@@ -1121,6 +1122,9 @@ function atualizarJogador(dt) {
       alvoVel = (t.re ? -0.6 : 1) * Math.min(1, forca) * vmax * alinhado * alinhado;
     }
     t.vel += (alvoVel - t.vel) * Math.min(1, dt * 2.6);
+    // esforço das esteiras: andando ou girando no lugar (é ele que dá o volume do barulho do tanque)
+    const girando = dt > 0 ? Math.min(1, Math.abs(difAng(t.rumo, rumoAntes)) / dt / BASE.giroTanque) : 0;
+    t.esforco = Math.max(Math.abs(t.vel) / vmax, girando * 0.55);
     const ax = t.pos.x, az = t.pos.z;
     t.pos.x += -Math.sin(t.rumo) * t.vel * dt; t.pos.z += -Math.cos(t.rumo) * t.vel * dt;
     mundo.limitar(t.pos, 2.1);
@@ -1144,7 +1148,7 @@ function atualizarJogador(dt) {
     camera.rotation.set(jog.pitch, jog.yaw, 0);
     sombraJog.visible = false;
   }
-  som.motor(jog.noTanque, tanque.vel / BASE.velocidadeTanque);
+  som.motor(jog.noTanque, jog.noTanque ? (tanque.esforco || 0) : 0);
   if (jog.tremor > 0) {
     jog.tremor -= dt;
     camera.position.x += (Math.random() - 0.5) * jog.tremor * 0.4; camera.position.y += (Math.random() - 0.5) * jog.tremor * 0.4;

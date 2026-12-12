@@ -1,4 +1,4 @@
-# Cameraman: Batalha na Floresta (versão 0.6.1, 12/12/2026)
+# Cameraman: Batalha na Floresta (versão 0.6.2, 12/12/2026)
 
 Jogo de ação em primeira pessoa para navegador de celular e tablet, deitado.
 Feito com Three.js (cópia local na pasta `vendor`, nada vem da internet durante a partida).
@@ -70,6 +70,12 @@ F ou botão direito = golpe, E = tanque, P ou Esc = pausa.
 - **Melhorias:** uma por fase vencida. Jogar a mesma fase de novo deixa trocar a escolha daquela fase (não acumula duas vezes).
 - **Tanque:** a pé, os robôs tiram energia do jogador; dentro do tanque, tiram resistência do tanque. Tanque com resistência
   zerada desliga, o jogador desce e continua a pé.
+
+## O que mudou na versão 0.6.2
+
+- Barulho do tanque andando: ronco das lagartas no chão, batida das sapatas de aço e rangido, mais forte e mais rápido conforme a
+  velocidade (também quando o tanque gira no lugar); o motor acelera junto. Parado fica só a marcha lenta. Som gerado pelo jogo
+  (não achei gravação de esteira em domínio público).
 
 ## O que mudou na versão 0.6.0
 

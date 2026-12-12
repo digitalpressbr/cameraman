@@ -281,9 +281,64 @@ export const tocar = {
 };
 
 // ---------------- sons contínuos
-// Motor do tanque: liga ao entrar; o ronco sobe com a velocidade.
+// Esteiras do tanque andando: o ronco das lagartas no chão, a batida de cada sapata de aço e o rangido,
+// feitos uma vez e tocados em laço. Parado não toca; quanto mais rápido, mais forte e mais batidas por segundo.
+let esteiraNo = null;
+function criarEsteiras() {
+  const sr = ctx.sampleRate, n = Math.floor(sr * 2), emenda = Math.floor(sr * 0.08), K = 24;      // K batidas por volta do laço
+  const buf = ctx.createBuffer(1, n, sr), b = buf.getChannelData(0);
+  const nivelar = (v, alvo, porPico) => { let m = 0; if (porPico) { for (let i = 0; i < n; i++) m = Math.max(m, Math.abs(v[i])); } else { for (let i = 0; i < n; i++) m += v[i] * v[i]; m = Math.sqrt(m / n); } const k = alvo / (m || 1); for (let i = 0; i < n; i++) v[i] *= k; };
+  // 1) corpo: o ronco das lagartas rolando no chão, na faixa que alto-falante pequeno toca (150 a 900 Hz),
+  //    pulsando no ritmo das batidas; o fim é emendado no começo para o laço não estalar
+  const bruto = new Float32Array(n + emenda); let l1 = 0, l2 = 0, l3 = 0, lento = 0;
+  for (let i = 0; i < bruto.length + 4000; i++) {            // três filtros em fila tiram o chiado e deixam só o ronco
+    const r = Math.random() * 2 - 1; l1 = l1 * 0.8 + r * 0.2; l2 = l2 * 0.8 + l1 * 0.2; l3 = l3 * 0.8 + l2 * 0.2; lento = lento * 0.95 + l3 * 0.05;
+    if (i >= 4000) bruto[i - 4000] = l3 - lento;
+  }
+  const corpo = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const v = i < emenda ? bruto[i] * (i / emenda) + bruto[n + i] * (1 - i / emenda) : bruto[i]; corpo[i] = v * (0.72 + 0.28 * Math.sin(6.283 * K * i / n)); }
+  nivelar(corpo, 0.17);
+  // 2) batida de cada sapata de aço na roda e no chão, alternando um lado e o outro
+  const bate = new Float32Array(n);
+  for (let k = 0; k < K; k++) {
+    const ini = Math.floor((k / K) * n + (k % 2 ? sr * 0.011 : 0)), forca = 0.45 + Math.random() * 0.55;
+    const f1 = 1500 + Math.random() * 600, f2 = 2700 + Math.random() * 800, comp = Math.floor(sr * 0.07);
+    for (let i = 0; i < comp; i++) {
+      const t = i / sr, e = Math.exp(-t * 60), j = (ini + i) % n;
+      bate[j] += ((Math.random() * 2 - 1) * Math.exp(-t * 130) * 0.8 + Math.sin(6.283 * f1 * t) * e * 0.45 + Math.sin(6.283 * f2 * t) * e * 0.28 + Math.sin(6.283 * 430 * t) * Math.exp(-t * 45) * 0.7) * forca;
+    }
+  }
+  nivelar(bate, 0.62, true);
+  // 3) rangido do metal sem graxa, subindo e descendo
+  const range = new Float32Array(n);
+  for (let k = 0; k < 5; k++) {
+    const ini = Math.floor((k / 5 + 0.05) * n), comp = Math.floor(sr * (0.14 + Math.random() * 0.1)), f0 = 2000 + Math.random() * 700;
+    for (let i = 0; i < comp; i++) { const t = i / sr, u = i / comp, j = (ini + i) % n; range[j] += Math.sin(6.283 * (f0 + 600 * Math.sin(Math.PI * u)) * t) * Math.sin(Math.PI * u); }
+  }
+  nivelar(range, 0.11, true);
+  for (let i = 0; i < n; i++) b[i] = Math.tanh((corpo[i] + bate[i] + range[i]) * 1.5);
+  nivelar(b, 0.9, true);
+  const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+  const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 5200;
+  const g = ctx.createGain(); g.gain.value = 0;
+  src.connect(f); f.connect(g); saida(g, 0.15); src.start();
+  esteiraNo = { src, g, buf, vol: 0, taxa: 0 };
+}
+function esteiras(ativo, v) {
+  if (!esteiraNo) { if (!ativo || v < 0.03) return; criarEsteiras(); }
+  const t = ctx.currentTime, forca = ativo ? Math.min(1, v) : 0;
+  esteiraNo.vol = forca < 0.03 ? 0 : 0.18 + forca * 0.5; esteiraNo.taxa = 0.55 + forca * 0.85;
+  esteiraNo.g.gain.setTargetAtTime(esteiraNo.vol, t, 0.12);
+  esteiraNo.src.playbackRate.setTargetAtTime(esteiraNo.taxa, t, 0.2);
+}
+
+// Para os testes: o que as esteiras estão tocando agora.
+export const estadoEsteiras = () => esteiraNo && { vol: esteiraNo.vol, taxa: esteiraNo.taxa, buf: esteiraNo.buf };
+
+// Motor do tanque: liga ao entrar; o ronco sobe com a velocidade. Junto vão as esteiras.
 export function motor(ativo, vel = 0) {
   if (!ctx) return;
+  esteiras(ativo, Math.abs(vel));
   if (!motorNo && amostras.motor) {
     if (!ativo) return;
     // motor gravado, em laço: a rotação sobe com a velocidade
@@ -295,8 +350,8 @@ export function motor(ativo, vel = 0) {
   }
   if (motorNo && motorNo.gravado) {
     const t = ctx.currentTime, v = Math.min(1, Math.abs(vel));
-    motorNo.g.gain.setTargetAtTime(ativo ? 0.3 + v * 0.3 : 0, t, 0.15);
-    motorNo.src.playbackRate.setTargetAtTime(0.8 + v * 0.55, t, 0.25);
+    motorNo.g.gain.setTargetAtTime(ativo ? 0.3 + v * 0.42 : 0, t, 0.15);
+    motorNo.src.playbackRate.setTargetAtTime(0.74 + v * 0.66, t, 0.25);        // parado em marcha lenta; andando, acelera
     return;
   }
   if (!motorNo) {
