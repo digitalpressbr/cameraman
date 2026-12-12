@@ -159,3 +159,10 @@ body.jogando #versao { display: none; }
 #telaGirar { z-index: 50; background: #0d140d; }
 #telaGirar h2 { font-size: 26px; }
 #telaGirar .pequena { font-size: 16px; }
+
+/* ---------------- versão 0.2 */
+#vinheta { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, transparent 58%, rgba(0,0,0,0.32) 100%); }
+#mira.tanque.recarregando { border-color: rgba(255,170,90,0.55); border-style: dashed; }
+#mira.tanque.recarregando b { background: #ffaa5a; }
+#telaSom .botoes button:not(.grande) { min-width: calc(var(--u) * 34); }
+#telaSom .volume { justify-content: space-between; width: calc(var(--u) * 46); }

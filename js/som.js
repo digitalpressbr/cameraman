@@ -1,7 +1,9 @@
 // Sons feitos na hora com Web Audio (nenhum arquivo de áudio para baixar).
-let ctx = null, mestre = null, ruidoBuf = null;
+// Todos têm conteúdo entre 300 e 3.000 Hz, que é o que o alto-falante de celular e tablet consegue tocar:
+// grave puro (abaixo de 200 Hz) simplesmente não sai nesses aparelhos.
+let ctx = null, mestre = null, eco = null, ruidoBuf = null, curvaDist = null;
 let ligado = true, volume = 0.7;
-let ambiente = null;
+let ambiente = null, motorNo = null, fogoNo = null;
 
 export function configurar(cfg) {
   ligado = cfg.ligado; volume = cfg.volume;
@@ -16,75 +18,291 @@ export function iniciar() {
   mestre = ctx.createGain();
   mestre.gain.value = ligado ? volume : 0;
   const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -14; comp.ratio.value = 6; comp.attack.value = 0.003; comp.release.value = 0.2;
   mestre.connect(comp); comp.connect(ctx.destination);
-  ruidoBuf = ctx.createBuffer(1, ctx.sampleRate * 1, ctx.sampleRate);
+
+  const sr = ctx.sampleRate;
+  ruidoBuf = ctx.createBuffer(1, sr * 2, sr);
   const d = ruidoBuf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+
+  // eco de campo aberto: resposta curta feita de ruído que vai sumindo
+  const imp = ctx.createBuffer(2, sr * 1.4, sr);
+  for (let c = 0; c < 2; c++) {
+    const b = imp.getChannelData(c); let ant = 0;
+    for (let i = 0; i < b.length; i++) {
+      const t = i / b.length;
+      const r = (Math.random() * 2 - 1) * Math.pow(1 - t, 3.2);
+      ant = ant * 0.55 + r * 0.45;               // tira o chiado agudo do eco
+      b[i] = ant * (i < sr * 0.02 ? i / (sr * 0.02) : 1);
+    }
+  }
+  const conv = ctx.createConvolver(); conv.buffer = imp;
+  eco = ctx.createGain(); eco.gain.value = 0.9;
+  eco.connect(conv); conv.connect(mestre);
+
+  curvaDist = new Float32Array(1024);
+  for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; curvaDist[i] = Math.tanh(x * 3.2); }
 }
 
 export function suspender() { if (ctx && ctx.state === 'running') ctx.suspend(); }
 export function retomar() { if (ctx && ctx.state === 'suspended') ctx.resume(); }
 
-function ruido(dur, freq, q, vol, tipo = 'bandpass', inicio = 0) {
+function saida(no, ecoQtd) {
+  no.connect(mestre);
+  if (ecoQtd > 0 && eco) { const g = ctx.createGain(); g.gain.value = ecoQtd; no.connect(g); g.connect(eco); }
+}
+
+// rajada de ruído filtrado; "f2" faz o filtro escorregar (sopro, explosão)
+function ruido({ dur, f, f2, q = 0.8, vol, tipo = 'bandpass', inicio = 0, ataque = 0.002, ecoQtd = 0 }) {
   if (!ctx) return;
   const t = ctx.currentTime + inicio;
   const s = ctx.createBufferSource(); s.buffer = ruidoBuf;
-  const f = ctx.createBiquadFilter(); f.type = tipo; f.frequency.value = freq; f.Q.value = q;
+  const fl = ctx.createBiquadFilter(); fl.type = tipo; fl.Q.value = q;
+  fl.frequency.setValueAtTime(f, t);
+  if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t + dur);
   const g = ctx.createGain();
-  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  s.connect(f); f.connect(g); g.connect(mestre);
-  s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02);
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + ataque);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  s.connect(fl); fl.connect(g); saida(g, ecoQtd);
+  s.start(t, Math.random()); s.stop(t + dur + 0.05);
 }
 
-function tom(f1, f2, dur, vol, tipo = 'square', inicio = 0) {
+// tom com queda de afinação; "dist" passa por distorção e cria harmônicos (o grave fica audível em alto-falante pequeno)
+function tom({ f1, f2, dur, vol, tipo = 'square', inicio = 0, ataque = 0.002, dist = false, ecoQtd = 0 }) {
   if (!ctx) return;
   const t = ctx.currentTime + inicio;
   const o = ctx.createOscillator(); o.type = tipo;
-  o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + dur);
+  o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f2 ?? f1), t + dur);
   const g = ctx.createGain();
-  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  o.connect(g); g.connect(mestre); o.start(t); o.stop(t + dur + 0.02);
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + ataque);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  if (dist) {
+    const w = ctx.createWaveShaper(); w.curve = curvaDist;
+    const pre = ctx.createGain(); pre.gain.value = 1;
+    o.connect(pre); pre.connect(w); w.connect(g);
+  } else o.connect(g);
+  saida(g, ecoQtd);
+  o.start(t); o.stop(t + dur + 0.05);
 }
 
+// volume conforme a distância (em metros) de quem fez o som
+const longe = (d = 0) => 1 / (1 + d / 14);
+const var_ = () => 0.93 + Math.random() * 0.14;
+
 export const tocar = {
-  ak() { ruido(0.09, 1800, 0.8, 0.35); tom(220, 90, 0.06, 0.12, 'square'); },
-  escopeta() { ruido(0.22, 700, 0.6, 0.3); tom(120, 50, 0.15, 0.12, 'sawtooth'); },
-  canhao() { ruido(0.6, 180, 0.5, 0.6, 'lowpass'); tom(90, 30, 0.5, 0.35, 'sine'); },
-  explosao() { ruido(0.7, 300, 0.4, 0.5, 'lowpass'); tom(70, 25, 0.6, 0.3, 'sine'); },
-  golpe() { ruido(0.15, 900, 1.5, 0.25, 'bandpass'); tom(300, 120, 0.1, 0.1, 'triangle'); },
-  acerto() { tom(900, 600, 0.05, 0.08, 'square'); },
-  semMunicao() { tom(140, 120, 0.08, 0.15, 'square'); },
-  pegar() { tom(660, 990, 0.12, 0.15, 'triangle'); tom(990, 1320, 0.12, 0.12, 'triangle', 0.08); },
-  dano() { tom(200, 80, 0.2, 0.2, 'sawtooth'); },
-  robo() { const b = 500 + Math.random() * 400; tom(b, b * 1.5, 0.06, 0.07, 'square'); tom(b * 1.5, b, 0.06, 0.07, 'square', 0.07); },
-  lamina() { ruido(0.2, 3000, 2, 0.15, 'highpass'); },
-  aviso() { tom(500, 500, 0.12, 0.15, 'square'); tom(700, 700, 0.12, 0.15, 'square', 0.15); },
-  investida() { ruido(0.5, 1200, 0.7, 0.25); tom(300, 900, 0.4, 0.1, 'sawtooth'); },
-  bolaFogo() { ruido(1.4, 400, 0.5, 0.25, 'lowpass'); },
-  arvore() { ruido(0.9, 250, 0.6, 0.4, 'lowpass'); tom(60, 30, 0.8, 0.3, 'sine', 0.1); },
-  motor() { tom(60, 70, 0.3, 0.05, 'sawtooth'); },
-  entrar() { tom(200, 400, 0.15, 0.15, 'square'); tom(400, 300, 0.1, 0.1, 'square', 0.15); },
-  vitoria() { [523, 659, 784, 1046].forEach((f, i) => tom(f, f, 0.25, 0.18, 'triangle', i * 0.14)); },
-  vida() { [440, 330, 220].forEach((f, i) => tom(f, f * 0.9, 0.2, 0.15, 'triangle', i * 0.15)); },
-  clique() { tom(800, 600, 0.04, 0.08, 'triangle'); },
+  // AK-47: estalo seco + corpo + batida + eco curto
+  ak() {
+    const p = var_();
+    ruido({ dur: 0.045, f: 3200 * p, vol: 0.5, tipo: 'highpass', q: 0.5 });
+    ruido({ dur: 0.12, f: 950 * p, q: 0.7, vol: 0.6, ecoQtd: 0.25 });
+    tom({ f1: 210 * p, f2: 75, dur: 0.09, vol: 0.4, tipo: 'triangle', dist: true });
+    tom({ f1: 2100, f2: 1500, dur: 0.02, vol: 0.05, tipo: 'square', inicio: 0.05 });        // ferrolho
+  },
+  escopeta(d = 0) {
+    const v = longe(d), p = var_();
+    ruido({ dur: 0.06, f: 2200, vol: 0.4 * v, tipo: 'highpass', q: 0.5 });
+    ruido({ dur: 0.26, f: 520 * p, q: 0.6, vol: 0.6 * v, ecoQtd: 0.5 });
+    tom({ f1: 150 * p, f2: 55, dur: 0.16, vol: 0.4 * v, tipo: 'triangle', dist: true });
+    ruido({ dur: 0.035, f: 1500, q: 2, vol: 0.14 * v, inicio: 0.38 });                      // bomba para trás
+    ruido({ dur: 0.035, f: 1900, q: 2, vol: 0.14 * v, inicio: 0.52 });                      // bomba para frente
+  },
+  // canhão do tanque: sopro forte, estalo, estrondo com harmônicos e eco longo
+  canhao() {
+    ruido({ dur: 0.09, f: 1800, vol: 0.7, tipo: 'highpass', q: 0.5 });
+    ruido({ dur: 0.6, f: 2600, f2: 320, q: 0.5, vol: 0.95, tipo: 'lowpass', ecoQtd: 0.9 });
+    tom({ f1: 170, f2: 45, dur: 0.65, vol: 0.7, tipo: 'sawtooth', dist: true });
+    tom({ f1: 340, f2: 90, dur: 0.3, vol: 0.4, tipo: 'triangle', dist: true });
+    ruido({ dur: 1.3, f: 650, q: 0.4, vol: 0.22, ecoQtd: 1, inicio: 0.08 });               // rolo do eco
+    tom({ f1: 900, f2: 860, dur: 0.35, vol: 0.05, tipo: 'sine', inicio: 0.05 });           // metal da torre
+    tocar.recarga(0.55);
+  },
+  recarga(inicio = 0) {
+    ruido({ dur: 0.05, f: 1200, q: 1.5, vol: 0.18, inicio });
+    tom({ f1: 320, f2: 220, dur: 0.07, vol: 0.14, tipo: 'square', inicio: inicio + 0.02 });
+    ruido({ dur: 0.06, f: 800, q: 1.2, vol: 0.2, inicio: inicio + 0.28 });
+    tom({ f1: 260, f2: 180, dur: 0.09, vol: 0.16, tipo: 'square', inicio: inicio + 0.3 });
+  },
+  explosao(d = 0) {
+    const v = longe(d);
+    ruido({ dur: 0.07, f: 1600, vol: 0.5 * v, tipo: 'highpass', q: 0.5 });
+    ruido({ dur: 0.75, f: 2000, f2: 240, q: 0.5, vol: 0.85 * v, tipo: 'lowpass', ecoQtd: 0.8 });
+    tom({ f1: 130, f2: 40, dur: 0.55, vol: 0.55 * v, tipo: 'sawtooth', dist: true });
+    for (let i = 0; i < 4; i++) ruido({ dur: 0.05, f: 900 + Math.random() * 1500, q: 2, vol: 0.12 * v, inicio: 0.2 + Math.random() * 0.5 });  // destroços
+  },
+  golpe() { ruido({ dur: 0.16, f: 500, f2: 2000, q: 1.2, vol: 0.3 }); },
+  impacto() {
+    tom({ f1: 280, f2: 90, dur: 0.11, vol: 0.4, tipo: 'triangle', dist: true });
+    ruido({ dur: 0.07, f: 1400, q: 0.8, vol: 0.3 });
+    tom({ f1: 1700, f2: 1200, dur: 0.06, vol: 0.08, tipo: 'square' });
+  },
+  acerto() {
+    tom({ f1: 1350, f2: 950, dur: 0.045, vol: 0.09, tipo: 'square' });
+    tom({ f1: 2700, f2: 2500, dur: 0.035, vol: 0.05, tipo: 'sine' });
+  },
+  ricochete() { ruido({ dur: 0.05, f: 1100, q: 0.9, vol: 0.1, tipo: 'bandpass' }); },
+  semMunicao() {
+    ruido({ dur: 0.025, f: 2200, q: 2, vol: 0.2 });
+    tom({ f1: 900, f2: 700, dur: 0.03, vol: 0.1, tipo: 'square', inicio: 0.01 });
+  },
+  pegar() {
+    tom({ f1: 660, f2: 990, dur: 0.12, vol: 0.16, tipo: 'triangle' });
+    tom({ f1: 990, f2: 1320, dur: 0.14, vol: 0.14, tipo: 'triangle', inicio: 0.08 });
+    ruido({ dur: 0.05, f: 1800, q: 2, vol: 0.1 });                                          // metal da caixa
+  },
+  dano() {
+    tom({ f1: 420, f2: 160, dur: 0.2, vol: 0.25, tipo: 'sawtooth', dist: true });
+    ruido({ dur: 0.1, f: 900, q: 0.7, vol: 0.2 });
+  },
+  robo(d = 0) {
+    const v = longe(d), b = 600 + Math.random() * 500;
+    tom({ f1: b, f2: b * 1.5, dur: 0.06, vol: 0.09 * v, tipo: 'square' });
+    tom({ f1: b * 1.5, f2: b, dur: 0.06, vol: 0.09 * v, tipo: 'square', inicio: 0.07 });
+    tom({ f1: b * 2, f2: b * 2, dur: 0.04, vol: 0.06 * v, tipo: 'square', inicio: 0.15 });
+  },
+  lamina(d = 0) {
+    const v = longe(d);
+    ruido({ dur: 0.22, f: 1500, f2: 4500, q: 2.5, vol: 0.22 * v });
+    tom({ f1: 1800, f2: 2600, dur: 0.18, vol: 0.05 * v, tipo: 'sine' });
+  },
+  aviso() {
+    tom({ f1: 520, f2: 520, dur: 0.12, vol: 0.18, tipo: 'square' });
+    tom({ f1: 740, f2: 740, dur: 0.14, vol: 0.18, tipo: 'square', inicio: 0.15 });
+  },
+  investida() {
+    ruido({ dur: 0.55, f: 500, f2: 2600, q: 0.8, vol: 0.32 });
+    tom({ f1: 300, f2: 950, dur: 0.45, vol: 0.12, tipo: 'sawtooth' });
+  },
+  // bola de fogo descendo: assobio que cai e ronco que cresce até o impacto
+  bolaFogo(dur = 2.2) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const o = ctx.createOscillator(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(1500, t); o.frequency.exponentialRampToValueAtTime(260, t + dur);
+    const fo = ctx.createBiquadFilter(); fo.type = 'bandpass'; fo.frequency.value = 900; fo.Q.value = 0.6;
+    const go = ctx.createGain(); go.gain.setValueAtTime(0.0001, t); go.gain.exponentialRampToValueAtTime(0.16, t + dur);
+    go.gain.linearRampToValueAtTime(0.0001, t + dur + 0.05);
+    o.connect(fo); fo.connect(go); saida(go, 0.4); o.start(t); o.stop(t + dur + 0.1);
+    const s = ctx.createBufferSource(); s.buffer = ruidoBuf; s.loop = true;
+    const fr = ctx.createBiquadFilter(); fr.type = 'bandpass'; fr.Q.value = 0.5;
+    fr.frequency.setValueAtTime(400, t); fr.frequency.exponentialRampToValueAtTime(1500, t + dur);
+    const gr = ctx.createGain(); gr.gain.setValueAtTime(0.0001, t); gr.gain.exponentialRampToValueAtTime(0.55, t + dur);
+    gr.gain.linearRampToValueAtTime(0.0001, t + dur + 0.06);
+    s.connect(fr); fr.connect(gr); saida(gr, 0.5); s.start(t); s.stop(t + dur + 0.1);
+  },
+  impactoFogo(d = 0) {
+    tocar.explosao(d * 0.5);
+    ruido({ dur: 1.1, f: 500, f2: 1600, q: 0.5, vol: 0.4 * longe(d), ecoQtd: 0.4 });       // labareda subindo
+  },
+  arvoreRangendo(d = 0) {
+    const v = longe(d);
+    tom({ f1: 300, f2: 150, dur: 1.1, vol: 0.2 * v, tipo: 'sawtooth', dist: true, ataque: 0.2 });
+    for (let i = 0; i < 6; i++) ruido({ dur: 0.04, f: 1800 + Math.random() * 1500, q: 1.5, vol: 0.3 * v, inicio: 0.15 + i * 0.16 + Math.random() * 0.08 });  // estalos da madeira
+  },
+  arvoreCaiu(d = 0) {
+    const v = longe(d);
+    ruido({ dur: 0.5, f: 1200, f2: 250, q: 0.5, vol: 0.8 * v, tipo: 'lowpass', ecoQtd: 0.6 });
+    tom({ f1: 150, f2: 45, dur: 0.4, vol: 0.5 * v, tipo: 'sawtooth', dist: true });
+    ruido({ dur: 0.9, f: 2600, q: 0.6, vol: 0.25 * v, inicio: 0.05 });                      // galhos e folhas
+  },
+  passo(i = 0) {
+    ruido({ dur: 0.07, f: i % 2 ? 700 : 850, q: 0.9, vol: 0.11, tipo: 'bandpass' });
+    tom({ f1: 170, f2: 90, dur: 0.05, vol: 0.07, tipo: 'triangle', dist: true });
+  },
+  entrar() {
+    ruido({ dur: 0.08, f: 900, q: 1.2, vol: 0.3 });
+    tom({ f1: 260, f2: 170, dur: 0.12, vol: 0.25, tipo: 'square', dist: true });
+    ruido({ dur: 0.1, f: 600, q: 1, vol: 0.3, inicio: 0.22 });                              // escotilha fechando
+    tom({ f1: 200, f2: 140, dur: 0.14, vol: 0.2, tipo: 'square', dist: true, inicio: 0.22 });
+  },
+  batidaTanque() {
+    ruido({ dur: 0.15, f: 700, q: 0.8, vol: 0.45 });
+    tom({ f1: 520, f2: 300, dur: 0.25, vol: 0.2, tipo: 'triangle', dist: true });
+  },
+  vitoria() { [523, 659, 784, 1046].forEach((f, i) => tom({ f1: f, f2: f, dur: 0.28, vol: 0.2, tipo: 'triangle', inicio: i * 0.14, ecoQtd: 0.3 })); },
+  vida() { [440, 330, 247].forEach((f, i) => tom({ f1: f, f2: f * 0.9, dur: 0.22, vol: 0.18, tipo: 'triangle', inicio: i * 0.15 })); },
+  checkpoint() { [784, 1046].forEach((f, i) => tom({ f1: f, f2: f, dur: 0.15, vol: 0.12, tipo: 'sine', inicio: i * 0.1 })); },
+  clique() { tom({ f1: 800, f2: 600, dur: 0.04, vol: 0.1, tipo: 'triangle' }); },
 };
 
-// Vento leve e passarinhos de vez em quando.
+// ---------------- sons contínuos
+// Motor do tanque: liga ao entrar; o ronco sobe com a velocidade.
+export function motor(ativo, vel = 0) {
+  if (!ctx) return;
+  if (!motorNo) {
+    if (!ativo) return;
+    const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 52;
+    const o2 = ctx.createOscillator(); o2.type = 'square'; o2.frequency.value = 26;
+    const w = ctx.createWaveShaper(); w.curve = curvaDist;
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 700;
+    const g = ctx.createGain(); g.gain.value = 0;
+    const lfo = ctx.createOscillator(); lfo.frequency.value = 11;
+    const lg = ctx.createGain(); lg.gain.value = 0.05;
+    lfo.connect(lg); lg.connect(g.gain);
+    const s = ctx.createBufferSource(); s.buffer = ruidoBuf; s.loop = true;       // esteira
+    const fs = ctx.createBiquadFilter(); fs.type = 'bandpass'; fs.frequency.value = 1100; fs.Q.value = 0.7;
+    const gs = ctx.createGain(); gs.gain.value = 0;
+    o.connect(w); o2.connect(w); w.connect(f); f.connect(g); g.connect(mestre);
+    s.connect(fs); fs.connect(gs); gs.connect(mestre);
+    o.start(); o2.start(); lfo.start(); s.start();
+    motorNo = { o, o2, f, g, gs, lfo };
+  }
+  const t = ctx.currentTime, v = Math.min(1, Math.abs(vel));
+  motorNo.g.gain.setTargetAtTime(ativo ? 0.1 + v * 0.1 : 0, t, 0.15);
+  motorNo.gs.gain.setTargetAtTime(ativo ? v * 0.09 : 0, t, 0.15);
+  motorNo.o.frequency.setTargetAtTime(52 + v * 46, t, 0.2);
+  motorNo.o2.frequency.setTargetAtTime(26 + v * 23, t, 0.2);
+  motorNo.f.frequency.setTargetAtTime(650 + v * 700, t, 0.2);
+  motorNo.lfo.frequency.setTargetAtTime(11 + v * 12, t, 0.2);
+}
+
+// Fogo crepitando: "forca" de 0 a 1 (já contando a distância até a árvore).
+export function fogo(forca) {
+  if (!ctx) return;
+  if (!fogoNo) {
+    if (forca <= 0) return;
+    const sr = ctx.sampleRate, buf = ctx.createBuffer(1, sr * 4, sr), b = buf.getChannelData(0);
+    let ant = 0, estalo = 0;
+    for (let i = 0; i < b.length; i++) {
+      ant = ant * 0.8 + (Math.random() * 2 - 1) * 0.2;                 // sopro da chama
+      if (Math.random() < 0.0012) estalo = 0.6 + Math.random() * 0.4;  // estalos da lenha
+      estalo *= 0.992;
+      b[i] = ant * 0.5 + (Math.random() * 2 - 1) * estalo * 0.6;
+    }
+    const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true;
+    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1400; f.Q.value = 0.35;
+    const g = ctx.createGain(); g.gain.value = 0;
+    s.connect(f); f.connect(g); g.connect(mestre); s.start();
+    fogoNo = { g };
+  }
+  fogoNo.g.gain.setTargetAtTime(Math.max(0, Math.min(1, forca)) * 0.6, ctx.currentTime, 0.2);
+}
+
+export function pararContinuos() { motor(false); fogo(0); }
+
+// Vento leve nas folhas e passarinhos de vez em quando.
 export function ambienteLigar() {
   if (!ctx || ambiente) return;
   const s = ctx.createBufferSource(); s.buffer = ruidoBuf; s.loop = true;
-  const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 400;
-  const g = ctx.createGain(); g.gain.value = 0.05;
+  const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 700; f.Q.value = 0.3;
+  const g = ctx.createGain(); g.gain.value = 0.035;
+  const lfo = ctx.createOscillator(); lfo.frequency.value = 0.13;
+  const lg = ctx.createGain(); lg.gain.value = 0.02;
+  lfo.connect(lg); lg.connect(g.gain); lfo.start();
   s.connect(f); f.connect(g); g.connect(mestre); s.start();
   const passaro = setInterval(() => {
     if (!ctx || ctx.state !== 'running') return;
-    if (Math.random() < 0.5) { const b = 2200 + Math.random() * 1200; tom(b, b * 1.3, 0.08, 0.03, 'sine'); tom(b * 1.2, b, 0.08, 0.03, 'sine', 0.1); }
-  }, 2500);
-  ambiente = { s, passaro };
+    if (Math.random() < 0.55) {
+      const b = 2300 + Math.random() * 1300, n = 2 + (Math.random() * 3 | 0);
+      for (let i = 0; i < n; i++) tom({ f1: b * (1 + i * 0.05), f2: b * 1.25, dur: 0.07, vol: 0.035, tipo: 'sine', inicio: i * 0.11 });
+    }
+  }, 2300);
+  ambiente = { s, lfo, passaro };
 }
 
 export function ambienteDesligar() {
   if (!ambiente) return;
-  try { ambiente.s.stop(); } catch (e) {}
+  try { ambiente.s.stop(); ambiente.lfo.stop(); } catch (e) {}
   clearInterval(ambiente.passaro); ambiente = null;
+  pararContinuos();
 }

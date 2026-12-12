@@ -3,7 +3,7 @@
 // "implementada: false" = fase planejada, ainda em construção.
 // "referencia" = imagem de consulta em Jogos\cameraman-referencias (fora do jogo; ver docs/referencias-visuais.md).
 
-export const VERSAO = '0.1.2';
+export const VERSAO = '0.2.0';
 
 export const BASE = {
   energiaJogador: 100,
@@ -27,8 +27,8 @@ export const BASE = {
   raioExplosaoCanhao: 4.2,
   intervaloCanhao: 1.1,
   velocidadeJogador: 6,
-  velocidadeTanque: 9,
-  giroTanque: 1.7,
+  velocidadeTanque: 8.5,
+  giroTanque: 2.1,
   danoAliado: 9,                 // por tiro de escopeta (somando os chumbos)
   intervaloAliado: 1.5,
   aliadoChefeMinimo: 0.3,        // o aliado não leva o chefe abaixo de 30%: o fim é do jogador
@@ -37,7 +37,7 @@ export const BASE = {
 
 // Regra de reaparecer (igual em todas as fases):
 // - energia do jogador volta cheia;
-// - munição: fica a que tinha, com mínimo garantido (40 da AK e 4 do canhão);
+// - munição: fica a que tinha, com mínimo garantido (40 da AK e 4 do canhão); caixa já pega não volta;
 // - tanque: volta consertado ao lado do checkpoint (desativado ou não);
 // - chefe: mantém a energia que tinha (o dano feito fica);
 // - perdeu as quatro vidas: a fase atual recomeça do zero, com quatro vidas.
@@ -47,7 +47,7 @@ export const FASES = [
     numero: 1, referencia: 'fase-01-tv-man-roxo.jpg', implementada: true,
     chefe: 'TV Man Roxo Menor',
     resumo: 'Voa baixo, se aproxima e ataca com duas lâminas.',
-    cenario: { ceu: 0x9fc9e8, nevoa: 0xa9c9a0, chao: 0x5d7a3a, caminho: 0x8a6e4b },
+    cenario: { ceu: 0x8fc4ee, nevoa: 0xa9c9a0, chao: 0x5d7a3a, caminho: 0x967854 },
     inimigos: { energia: 30, velocidade: 4.2, dano: 8, maxSimultaneos: 4 },
     chefeDados: { energia: 420, dano: 15, velocidadeInvestida: 17 },
     tutorial: true,

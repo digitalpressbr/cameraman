@@ -5,7 +5,9 @@ function padrao() {
   return {
     desbloqueada: 1,           // maior fase liberada
     melhorias: {},             // { "1": "energia", "2": "dano", ... } uma escolha por fase vencida
-    som: { ligado: true, volume: 0.7 },
+    som: { ligado: true, volume: 0.8 },
+    graficos: 'auto',          // auto | alta | media | baixa
+    mira: 1,                   // sensibilidade da mira (0,5 a 2)
     jaJogou: false,
   };
 }
@@ -27,7 +29,7 @@ export function gravar(d) {
 
 export function novaPartida(d) {
   const n = padrao();
-  n.som = d.som;               // preferências de som ficam
+  n.som = d.som; n.graficos = d.graficos; n.mira = d.mira;     // preferências ficam
   gravar(n);
   return n;
 }

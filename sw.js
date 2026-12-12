@@ -1,5 +1,5 @@
 // Guarda o jogo no aparelho para abrir sem internet depois da primeira vez.
-const CACHE = 'cameraman-v0.1.2';
+const CACHE = 'cameraman-v0.2.0';
 const ARQUIVOS = ['./', './index.html', './manifest.webmanifest', './css/jogo.css',
   './js/jogo.js', './js/config.js', './js/salvar.js', './js/som.js', './js/controles.js', './js/modelos.js', './js/mundo.js',
   './vendor/three.module.min.js', './vendor/three.core.min.js', './img/digitalpress.png', './img/icone-192.png', './img/icone-512.png'];

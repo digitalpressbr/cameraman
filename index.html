@@ -18,6 +18,7 @@
 
 <!-- HUD da partida -->
 <div id="hud" class="oculto">
+  <div id="vinheta"></div>
   <div id="molduraTanque" class="oculto"></div>
   <div id="painelEsq">
     <div id="hudFase">FASE 1</div>
@@ -55,7 +56,7 @@
     <div class="botoes">
       <button id="btJogar" class="grande">Jogar</button>
       <button id="btContinuar" class="grande">Continuar</button>
-      <button id="btSom">Som</button>
+      <button id="btSom">Som e ajustes</button>
     </div>
     <p id="dicaInicio" class="pequena"></p>
   </div>
@@ -76,11 +77,14 @@
 
 <div id="telaSom" class="tela oculto">
   <div class="caixaTela">
-    <h2>Som</h2>
+    <h2>Som e ajustes</h2>
     <div class="botoes">
-      <button id="btSomLiga" class="grande">Som: ligado</button>
-      <label class="volume">Volume <input id="volSom" type="range" min="0" max="100" value="70"></label>
-      <button id="btVoltarSom">Voltar</button>
+      <button id="btSomLiga">Som: ligado</button>
+      <label class="volume">Volume <input id="volSom" type="range" min="0" max="100" value="80"></label>
+      <label class="volume">Velocidade da mira <input id="volMira" type="range" min="50" max="200" value="100"></label>
+      <button id="btGraficos">Gráficos: automático</button>
+      <p class="pequena">No automático, o jogo escolhe o melhor gráfico que o aparelho aguenta. Se travar, escolha "leve".</p>
+      <button id="btVoltarSom" class="grande">Voltar</button>
     </div>
   </div>
 </div>
@@ -91,7 +95,7 @@
     <div class="botoes">
       <button id="btRetomar" class="grande">Retomar</button>
       <button id="btReiniciar">Reiniciar a fase</button>
-      <button id="btSomPausa">Som: ligado</button>
+      <button id="btSomPausa">Som e ajustes</button>
       <button id="btMenu">Voltar ao menu</button>
     </div>
   </div>

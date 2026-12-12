@@ -18,28 +18,91 @@ let dados = salvar.carregar();
 som.configurar(dados.som);
 
 // ---------------------------------------------------------------- renderização
+dados.graficos = dados.graficos || 'auto'; dados.mira = dados.mira || 1;
 const canvas = $('tela');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: !movel, powerPreference: 'high-performance' });
-let razaoPixel = movel ? Math.min(devicePixelRatio, 1.25) : Math.min(devicePixelRatio, 2);
-renderer.setPixelRatio(razaoPixel);
+// nível de gráficos: no "automático" o jogo começa no melhor que o aparelho costuma aguentar e baixa sozinho se travar
+const nivelDe = g => g === 'auto' ? (movel ? 'media' : 'alta') : g;
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: nivelDe(dados.graficos) !== 'baixa', powerPreference: 'high-performance' });
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
 renderer.autoClear = false;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+
+const NIVEIS = {
+  alta: { pixel: movel ? 1.6 : 2, sombras: true, mapa: movel ? 1536 : 2048 },
+  media: { pixel: movel ? 1.3 : 1.5, sombras: true, mapa: 1024 },
+  baixa: { pixel: 1, sombras: false, mapa: 512 },
+};
+let nivel = 'media', razaoPixel = 1, sombrasLigadas = false;
 
 const qualidade = movel
-  ? { passoArvore: 3.7, faixaArvore: 12, chaoSeg: [44, 100], maxChamas: 28, maxDrones: 4 }
-  : { passoArvore: 3.1, faixaArvore: 15, chaoSeg: [64, 140], maxChamas: 44, maxDrones: 5 };
+  ? { passoArvore: 3.6, faixaArvore: 12, chaoSeg: [44, 100], maxChamas: 40, maxDrones: 4, grama: 750, nuvens: 9, anisotropia: 4 }
+  : { passoArvore: 3.1, faixaArvore: 15, chaoSeg: [64, 140], maxChamas: 60, maxDrones: 5, grama: 1500, nuvens: 12, anisotropia: 8 };
 
 const cena = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(72, 1, 0.05, 150);
 camera.rotation.order = 'YXZ';
-const hemi = new THREE.HemisphereLight(0xe8f4ff, 0x3b4a2a, 1.6);
-const sol = new THREE.DirectionalLight(0xfff0d0, 1.9); sol.position.set(30, 60, 20);
-cena.add(hemi, sol);
+const hemi = new THREE.HemisphereLight(0xdcefff, 0x4a5a34, 1.15);
+const sol = new THREE.DirectionalLight(0xfff0d2, 2.6);
+const SOL_DIR = new THREE.Vector3(48, 62, 30).normalize();
+{ const c = sol.shadow.camera; c.left = -32; c.right = 32; c.top = 32; c.bottom = -32; c.near = 1; c.far = 140; }
+sol.shadow.bias = -0.0006; sol.shadow.normalBias = 0.5;
+// clarão de tiro e de explosão (uma luz só, apagada quase o tempo todo)
+const luzFlash = new THREE.PointLight(0xffd9a0, 0, 28, 1.6);
+let flashT = 0;
+function clarao(p, forca = 1, dur = 0.07) { luzFlash.position.copy(p); luzFlash.intensity = 70 * forca; flashT = dur; }
+// o jogador não tem corpo na tela, mas faz sombra no chão
+const sombraJog = new THREE.Mesh(new THREE.CapsuleGeometry(0.27, 0.85, 3, 8), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+sombraJog.castShadow = true;
+cena.add(hemi, sol, sol.target, luzFlash, sombraJog);
+const fixos = new Set([hemi, sol, sol.target, luzFlash, sombraJog]);
+
+function aplicarNivel(n) {
+  nivel = n; const N = NIVEIS[n];
+  razaoPixel = Math.min(devicePixelRatio || 1, N.pixel);
+  renderer.setPixelRatio(razaoPixel);
+  ligarSombras(N.sombras, N.mapa);
+}
+function ligarSombras(sim, mapa) {
+  sombrasLigadas = sim;
+  renderer.shadowMap.enabled = sim; sol.castShadow = sim;
+  if (mapa) sol.shadow.mapSize.set(mapa, mapa);
+  if (sol.shadow.map) { sol.shadow.map.dispose(); sol.shadow.map = null; }
+  cena.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.needsUpdate = true; }); });
+}
+function sombra(o) { o.traverse(n => { if (n.isMesh && !n.material.isMeshBasicMaterial) n.castShadow = true; }); }
+function posicionarSol() {
+  // a sombra acompanha o jogador, centrada um pouco à frente de onde ele olha
+  const fx = -Math.sin(camera.rotation.y), fz = -Math.cos(camera.rotation.y);
+  sol.target.position.set(Math.round((camera.position.x + fx * 14) * 2) / 2, 0, Math.round((camera.position.z + fz * 14) * 2) / 2);
+  sol.position.copy(sol.target.position).addScaledVector(SOL_DIR, 80);
+}
+// manchas escuras no chão para quando as sombras de verdade estão desligadas
+const blobs = [];
+const gBlob = new THREE.CircleGeometry(1, 20); gBlob.rotateX(-Math.PI / 2);
+const mBlob = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false });
+function criarBlob(alvo, r) { const m = new THREE.Mesh(gBlob, mBlob); m.scale.setScalar(r); cena.add(m); blobs.push({ m, alvo, r }); }
+// reflexo do céu nos metais (robôs, arma, tanque)
+let ambienteFeito = false;
+function criarAmbiente() {
+  if (ambienteFeito || !mundo || !mundo.cupula) return;
+  ambienteFeito = true;
+  try {
+    const pm = new THREE.PMREMGenerator(renderer), c2 = new THREE.Scene();
+    c2.add(new THREE.Mesh(mundo.cupula.geometry, mundo.cupula.material));
+    const chao2 = new THREE.Mesh(new THREE.CircleGeometry(130, 16), new THREE.MeshBasicMaterial({ color: 0x4d5a36 }));
+    chao2.rotation.x = -Math.PI / 2; chao2.position.y = -2; c2.add(chao2);
+    const tex = pm.fromScene(c2, 0.03).texture;
+    cena.environment = tex; cenaVM.environment = tex;
+    cena.environmentIntensity = 0.6; cenaVM.environmentIntensity = 0.9;
+    chao2.geometry.dispose(); pm.dispose();
+  } catch (e) { /* aparelho sem suporte: segue sem reflexo */ }
+}
 
 // arma e mãos em primeira pessoa (cena separada, desenhada por cima)
 const cenaVM = new THREE.Scene();
 const camVM = new THREE.PerspectiveCamera(58, 1, 0.01, 10);
-cenaVM.add(new THREE.HemisphereLight(0xeaf4ff, 0x404a3a, 1.7));
+cenaVM.add(new THREE.HemisphereLight(0xeaf4ff, 0x404a3a, 1.25));
 const solVM = new THREE.DirectionalLight(0xffffff, 1.4); solVM.position.set(1, 2, 1); cenaVM.add(solVM);
 const armaVM = new THREE.Group(); cenaVM.add(armaVM);
 const ak = criarAK(); ak.scale.setScalar(0.68); armaVM.add(ak);
@@ -47,6 +110,18 @@ const maos = criarMaosAK(); ak.add(maos.d, maos.e);          // mãos presas à 
 const punho = criarPunhoFechado(-1); punho.visible = false; cenaVM.add(punho);   // mão esquerda do golpe
 const luzLado = new THREE.DirectionalLight(0xcfe6ff, 0.7); luzLado.position.set(-2, 0.5, 0.5); cenaVM.add(luzLado);
 const painel = criarPainelTanque(); painel.visible = false; cenaVM.add(painel);
+// cápsulas que saltam da AK a cada tiro
+const capsulas = [];
+{
+  const g = new THREE.CylinderGeometry(0.0045, 0.0045, 0.02, 6), m = mat(0xd9a441, { metal: 0.8, rugosidade: 0.3 });
+  for (let i = 0; i < 8; i++) { const o = new THREE.Mesh(g, m); o.visible = false; cenaVM.add(o); capsulas.push({ o, vida: 0, v: new THREE.Vector3() }); }
+}
+function soltarCapsula() {
+  const c = capsulas.find(x => x.vida <= 0); if (!c) return;
+  c.o.position.set(ak.position.x + 0.03, ak.position.y + 0.02, ak.position.z + 0.03);
+  c.v.set(0.7 + Math.random() * 0.5, 0.9 + Math.random() * 0.5, 0.15 - Math.random() * 0.3);
+  c.vida = 0.55; c.o.visible = true; c.o.rotation.set(Math.random() * 6, Math.random() * 6, 0);
+}
 
 function redimensionar() {
   const w = innerWidth, h = innerHeight;
@@ -65,6 +140,7 @@ const jog = {
   pos: new THREE.Vector3(), yaw: 0, pitch: 0, energia: 100, energiaMax: 100, vidas: 4, municao: 60, balas: 6,
   noTanque: false, protecao: 0, esperaTiro: 0, esperaGolpe: 0, esperaClique: 0, passo: 0, recuo: 0, golpeAnim: 0,
   cp: 0, chefeCp: false, tremor: 0, dano: 10, tirosDados: 0, giroTotal: 0, andado: 0,
+  vx: 0, vz: 0, olhX: 0, olhY: 0, rolo: 0, balX: 0, balY: 0, batida: 0,
 };
 let tanque = null, aliado = null, chefe = null;
 let drones = [], fila = [], ondas = [], rastro = [], projeteis = [], drops = [], timers = [];
@@ -124,48 +200,56 @@ function explosao(p, raio) {
   m.position.copy(p); cena.add(m);
   explosoes.push({ m, t: 0, raio });
   soltarFaiscas(p, 10, 0xffb050, 9, 0.5);
-  tocar.explosao();
+  if (mundo) for (let i = 0; i < 3; i++) mundo.soltarChama(p.x + (Math.random() - 0.5) * raio * 0.5, p.y + 0.3, p.z + (Math.random() - 0.5) * raio * 0.5, raio * 0.9, 1.3, 'fumaca');
+  clarao(p, Math.min(2.5, raio * 0.6), 0.12);
+  tocar.explosao(camera.position.distanceTo(p));
 }
 
 // ---------------------------------------------------------------- montar a fase
 function limparCena() {
   for (const o of [...cena.children]) {
-    if (o === hemi || o === sol) continue;
+    if (fixos.has(o)) continue;
     cena.remove(o);
     if (tracos.some(t => t.l === o) || faiscas.some(f => f.s === o)) continue;
     o.traverse(n => { if (n.isMesh || n.isInstancedMesh) n.geometry?.dispose?.(); });
   }
   for (const t of tracos) t.vida = 0;
   for (const f of faiscas) { f.vida = 0; f.s.visible = false; }
-  explosoes.length = 0;
+  explosoes.length = 0; blobs.length = 0;
 }
 
 function montarFase(n) {
   numFase = n; fase = FASES[n - 1];
   limparCena();
   cena.background = new THREE.Color(fase.cenario.ceu);
-  cena.fog = new THREE.Fog(fase.cenario.nevoa, 24, 95);
   mundo = criarMundo(cena, fase, qualidade);
+  cena.fog = new THREE.Fog(mundo.corHorizonte, 32, 108);
   D = mundo.desenho;
-  mundo.aoAcertarArvore = a => { if (a.bloqueia) dica('Uma bola de fogo acertou uma árvore lá na frente!', 3.5, 'fogo'); };
-  mundo.aoCairArvore = a => {
+  criarAmbiente();
+  mundo.aoLancarBola = a => { if (a.bloqueia) dica('Olhe para o céu! Vem vindo uma bola de fogo!', 3, 'bola'); };
+  mundo.aoAcertarArvore = (a, d) => {
+    jog.tremor = Math.max(jog.tremor, 0.4 / (1 + d / 14));
+    if (a.bloqueia) dica('A bola de fogo acertou a árvore. Ela está pegando fogo!', 3.5, 'fogo');
+  };
+  mundo.aoCairArvore = (a, d) => {
+    jog.tremor = Math.max(jog.tremor, 0.5 / (1 + d / 10));
     if (a.bloqueia) dica(`A árvore caiu e fechou o caminho da ${a.ramo === 'esquerdo' ? 'esquerda' : 'direita'}. Vá pelo outro lado!`, 6, 'caiu');
   };
 
   const m = melhoriasAtuais();
   // tanque
-  const tg = criarTanque(); cena.add(tg);
+  const tg = criarTanque(); cena.add(tg); sombra(tg); criarBlob(tg, 2.6);
   tanque = { g: tg, pos: tg.position, rumo: D.tanque.rumo, torre: 0, cano: 0, vel: 0, resist: m.tanqueMax, max: m.tanqueMax, desativado: false, espera: 0, fumaca: 0 };
   tanque.pos.set(D.tanque.x, 0, D.tanque.z); tg.rotation.y = tanque.rumo;
 
   // aliado com escopeta
   const ag = criarCameraman(0xffc04a, 0x2d3b52);
   armarAliado(ag, 0x2d3b52);      // braços dobrados segurando a escopeta com as duas mãos
-  cena.add(ag);
+  cena.add(ag); sombra(ag); criarBlob(ag, 0.5);
   aliado = { g: ag, pos: ag.position, yaw: 0, espera: 1, idx: 0, anim: 0, clarao: 0 };
 
   // chefe
-  const cg = criarTVManRoxo(); cena.add(cg);
+  const cg = criarTVManRoxo(); cena.add(cg); sombra(cg); criarBlob(cg, 1.3);
   const estrelas = new THREE.Group();
   for (let i = 0; i < 3; i++) { const e = new THREE.Mesh(new THREE.OctahedronGeometry(0.22), mat(0xffe14a, { brilho: true })); e.position.set(Math.cos(i * 2.1) * 0.9, 0, Math.sin(i * 2.1) * 0.9); estrelas.add(e); }
   estrelas.position.y = 4.1; estrelas.visible = false; cg.add(estrelas);
@@ -182,7 +266,7 @@ function montarFase(n) {
   drones = []; fila = []; projeteis = []; drops = []; timers = [];
   jog.vidas = BASE.vidasPorFase;
   jog.municao = BASE.municaoInicialAK; jog.balas = BASE.balasCanhaoIniciais;
-  jog.cp = 0; jog.chefeCp = false;
+  jog.cp = 0; jog.chefeCp = false; jog.passo = 0;
   jog.energiaMax = m.energiaMax; jog.dano = m.dano;
   mostradas.clear();
   tutorial = fase.tutorial ? { passo: 0, t: 0 } : null;
@@ -203,6 +287,7 @@ function colocarNoCheckpoint() {
   jog.municao = Math.max(jog.municao, BASE.municaoMinimaAoReaparecer);
   jog.balas = Math.max(jog.balas, BASE.balasMinimasAoReaparecer);
   jog.noTanque = false; jog.protecao = BASE.protecaoAoReaparecer; jog.esperaTiro = 0.3;
+  jog.vx = jog.vz = 0; jog.olhX = jog.olhY = 0; document.body.classList.remove('noTanque');
   // tanque volta consertado ao lado do checkpoint
   tanque.resist = tanque.max; tanque.desativado = false; tanque.vel = 0; tanque.torre = 0; tanque.cano = 0;
   if (jog.cp === 0 && !jog.chefeCp && tanque.pos.distanceTo(tmpV.set(D.tanque.x, 0, D.tanque.z)) < 0.1) {
@@ -249,7 +334,7 @@ function irParaMenu() {
   estado = 'menu'; entrada.ativo = false; soltarTudo();
   if (document.pointerLockElement) document.exitPointerLock();
   som.ambienteDesligar();
-  if (numFase !== 1 || !mundo) montarFase(1);
+  montarFase(1);
   $('btContinuar').disabled = !dados.jaJogou;
   $('dicaInicio').textContent = movel ? 'Jogue com o aparelho deitado.' : 'No computador: W A S D anda, mouse mira, clique atira, F golpe, E tanque, P pausa.';
   mostrarTela('telaInicio');
@@ -297,12 +382,12 @@ function pausar() {
   if (estado !== 'jogando' && estado !== 'morto') return;
   estado = 'pausado'; entrada.ativo = false; soltarTudo();
   if (document.pointerLockElement) document.exitPointerLock();
-  atualizarBotoesSom();
   mostrarTela('telaPausa');
   som.suspender();
 }
 function retomar() {
   if (orientacaoRetrato()) return;
+  hudCache.noT = undefined;
   mostrarTela(null); estado = 'jogando'; entrada.ativo = true; soltarTudo(); som.retomar();
 }
 
@@ -322,10 +407,12 @@ function verificarOrientacao() {
   if (retrato && (estado === 'jogando' || estado === 'morto')) pausar();
 }
 
+const NOMES_GRAF = { auto: 'Gráficos: automático', alta: 'Gráficos: alto', media: 'Gráficos: médio', baixa: 'Gráficos: leve' };
 function atualizarBotoesSom() {
-  const t = dados.som.ligado ? 'Som: ligado' : 'Som: desligado';
-  $('btSomLiga').textContent = t; $('btSomPausa').textContent = t;
+  $('btSomLiga').textContent = dados.som.ligado ? 'Som: ligado' : 'Som: desligado';
   $('volSom').value = Math.round(dados.som.volume * 100);
+  $('volMira').value = Math.round(dados.mira * 100);
+  $('btGraficos').textContent = NOMES_GRAF[dados.graficos];
 }
 function trocarSom() {
   dados.som.ligado = !dados.som.ligado; som.configurar(dados.som); salvar.gravar(dados); atualizarBotoesSom();
@@ -340,9 +427,9 @@ $('btContinuar').onclick = () => {
 };
 $('btSom').onclick = () => { som.iniciar(); telaAntesDoSom = 'telaInicio'; atualizarBotoesSom(); mostrarTela('telaSom'); };
 $('btSomLiga').onclick = () => { som.iniciar(); trocarSom(); tocar.clique(); };
-$('volSom').oninput = e => { dados.som.volume = e.target.value / 100; som.configurar(dados.som); };
+$('volSom').oninput = e => { dados.som.volume = e.target.value / 100; som.configurar(dados.som); som.retomar(); };
 $('volSom').onchange = () => { salvar.gravar(dados); tocar.clique(); };
-$('btVoltarSom').onclick = () => mostrarTela(telaAntesDoSom);
+$('btVoltarSom').onclick = () => { tocar.clique(); mostrarTela(telaAntesDoSom); };
 $('btVoltarFases').onclick = () => irParaMenu();
 $('btNova').onclick = () => {
   const b = $('btNova');
@@ -352,7 +439,14 @@ $('btNova').onclick = () => {
 };
 $('btRetomar').onclick = () => { tocar.clique(); retomar(); };
 $('btReiniciar').onclick = () => { tocar.clique(); comecarFase(numFase); };
-$('btSomPausa').onclick = () => { trocarSom(); };
+$('btSomPausa').onclick = () => { tocar.clique(); telaAntesDoSom = 'telaPausa'; atualizarBotoesSom(); mostrarTela('telaSom'); };
+$('volMira').oninput = e => { dados.mira = e.target.value / 100; };
+$('volMira').onchange = () => { salvar.gravar(dados); tocar.clique(); };
+$('btGraficos').onclick = () => {
+  const ordem = ['auto', 'alta', 'media', 'baixa'];
+  dados.graficos = ordem[(ordem.indexOf(dados.graficos) + 1) % ordem.length];
+  salvar.gravar(dados); aplicarNivel(nivelDe(dados.graficos)); redimensionar(); atualizarBotoesSom(); tocar.clique();
+};
 $('btMenu').onclick = () => { tocar.clique(); irParaMenu(); };
 $('btProxMenu').onclick = () => { tocar.clique(); irParaMenu(); };
 
@@ -378,14 +472,14 @@ const T = movel ? {
   olhar: 'Arraste o dedo no lado DIREITO da tela para olhar e mirar.',
   atirar: 'Segure o botão vermelho ATIRAR. Dá para andar e mirar ao mesmo tempo!',
   entrar: 'Este é o tanque! Toque em ENTRAR para pilotar.',
-  noTanque: 'Joystick dirige · arrastar à direita gira o canhão · ATIRAR dispara · SAIR para descer.',
+  noTanque: 'Empurre o joystick para o lado que quer ir: o tanque vira e anda. Arraste à direita para mirar o canhão · ATIRAR dispara · SAIR desce.',
   golpe: 'Robô bem perto? O botão GOLPE bate de perto e não gasta munição.',
 } : {
   andar: 'Use W A S D (ou as setas) para andar.',
   olhar: 'Clique na tela e mexa o mouse para olhar e mirar.',
   atirar: 'Segure o botão esquerdo do mouse (ou Espaço) para atirar.',
   entrar: 'Este é o tanque! Aperte E para entrar.',
-  noTanque: 'W A S D dirige · mouse gira o canhão · clique dispara · E para sair.',
+  noTanque: 'W A S D leva o tanque para o lado que você olha · mouse mira o canhão · clique dispara · E para sair.',
   golpe: 'Robô bem perto? Aperte F (ou botão direito) para dar um golpe.',
 };
 
@@ -395,7 +489,7 @@ function atualizarTutorial(dt) {
   if (tu.passo === 0) { dica(T.andar, 99); tu.passo = 1; }
   else if (tu.passo === 1 && jog.andado > 4) { dica(T.olhar, 99); tu.passo = 2; }
   else if (tu.passo === 2 && jog.giroTotal > 0.9) { dica(T.atirar, 99); tu.passo = 3; }
-  else if (tu.passo === 3 && jog.tirosDados >= 6) { dica('Munição acaba! Caixas amarelas dão balas da AK. Caixas laranja são do canhão do tanque.', 6); tu.passo = 4; }
+  else if (tu.passo === 3 && jog.tirosDados >= 6) { dica('Munição acaba e cada caixa só dá para pegar uma vez! Amarela = AK. Laranja = canhão do tanque.', 6); tu.passo = 4; }
 }
 
 // ---------------------------------------------------------------- combate do jogador
@@ -434,14 +528,22 @@ function atirarAK() {
   jog.municao--; jog.tirosDados++;
   jog.esperaTiro = BASE.cadenciaAK; jog.recuo = 1;
   tocar.ak();
-  direcaoOlhar(dirTiro, jog.yaw + (Math.random() - 0.5) * 0.02, jog.pitch + (Math.random() - 0.5) * 0.02);
+  direcaoOlhar(dirTiro, jog.yaw + (Math.random() - 0.5) * 0.018, jog.pitch + (Math.random() - 0.5) * 0.018);
   const o = camera.position;
   const h = raio(o, dirTiro, 80);
-  const boca = tmpV2.copy(o).addScaledVector(dirTiro, 0.7);
+  const boca = tmpV2.copy(o).addScaledVector(dirTiro, 0.75);
   boca.x += Math.cos(jog.yaw) * 0.15; boca.z -= Math.sin(jog.yaw) * 0.15; boca.y -= 0.12;
-  const fim = new THREE.Vector3().copy(o).addScaledVector(dirTiro, h ? h.t : 60);
+  let alcance = h ? h.t : 60, chao = false;
+  if (!h && dirTiro.y < -0.01) { const t = -o.y / dirTiro.y; if (t < 60) { alcance = t; chao = true; } }
+  const fim = new THREE.Vector3().copy(o).addScaledVector(dirTiro, alcance);
   traco(boca, fim);
-  if (h) { causarDano(h.alvo, jog.dano, fim, 'jogador'); marcarAcerto(); soltarFaiscas(fim, 3); }
+  clarao(boca, 0.55, 0.05);
+  soltarCapsula();
+  if (h) { causarDano(h.alvo, jog.dano, fim, 'jogador'); marcarAcerto(); soltarFaiscas(fim, 4); }
+  else if (chao) {                       // bala no chão: poeira e, às vezes, o zunido do ricochete
+    mundo.soltarChama(fim.x, 0.15, fim.z, 0.9, 0.5, 'poeira'); soltarFaiscas(fim, 1, 0xffe0a0, 2, 0.15);
+    if (Math.random() < 0.25) tocar.ricochete();
+  }
 }
 
 let acertoT = 0;
@@ -458,7 +560,7 @@ function golpe() {
     if (d < alcance && (dx * fx + dz * fz) / (d || 1) > 0.25) {
       causarDano(a, BASE.danoGolpe, tmpV.set(a.pos.x, a.pos.y + (a.tipo === 'chefe' ? 1.7 : 0), a.pos.z), 'golpe');
       if (a.tipo === 'drone') { a.vel.set(dx / d * 9, 3, dz / d * 9); a.estado = 'recuando'; a.t = 0.9; }
-      marcarAcerto(); soltarFaiscas(tmpV, 6, 0x9fe8ff, 5);
+      marcarAcerto(); tocar.impacto(); jog.tremor = Math.max(jog.tremor, 0.1); soltarFaiscas(tmpV, 6, 0x9fe8ff, 5);
     }
   }
 }
@@ -474,7 +576,7 @@ function causarDano(a, v, ponto, fonte) {
 function pertoDoTanque() { return !tanque.desativado && Math.hypot(jog.pos.x - tanque.pos.x, jog.pos.z - tanque.pos.z) < 4.3; }
 function entrarTanque() {
   jog.noTanque = true; tocar.entrar();
-  tanque.torre = jog.yaw - tanque.rumo; tanque.cano = THREE.MathUtils.clamp(jog.pitch, -0.12, 0.32);
+  jog.pitch = THREE.MathUtils.clamp(jog.pitch, -0.12, 0.32); tanque.torre = jog.yaw - tanque.rumo; tanque.re = false;
   tanque.g.userData.torre.visible = false;
   document.body.classList.add('noTanque');
   dica(T.noTanque, 6, 'noTanque');
@@ -483,7 +585,7 @@ function sairTanque(forcado = false) {
   jog.noTanque = false; tocar.entrar();
   tanque.g.userData.torre.visible = true;
   document.body.classList.remove('noTanque');
-  jog.yaw = tanque.rumo + tanque.torre; jog.pitch = 0;
+  jog.pitch = 0; jog.vx = jog.vz = 0; som.motor(false);
   // desce do lado esquerdo; se não couber, do direito ou atrás
   const r = tanque.rumo, lx = -Math.cos(r), lz = Math.sin(r);
   for (const [ox, oz] of [[lx * 3.4, lz * 3.4], [-lx * 3.4, -lz * 3.4], [Math.sin(r) * 4, Math.cos(r) * 4], [-Math.sin(r) * 4, -Math.cos(r) * 4]]) {
@@ -496,7 +598,7 @@ function sairTanque(forcado = false) {
 }
 function danoTanque(v) {
   if (tanque.desativado) return;
-  tanque.resist -= v; flashDano(0.5);
+  tanque.resist -= v; flashDano(0.5); tocar.batidaTanque(); jog.tremor = Math.max(jog.tremor, 0.15);
   if (tanque.resist <= 0) {
     tanque.resist = 0; tanque.desativado = true;
     explosao(tmpV.set(tanque.pos.x, 1.6, tanque.pos.z), 2);
@@ -511,7 +613,9 @@ function atirarCanhao() {
   m.position.copy(camera.position).addScaledVector(dirTiro, 3.6); m.position.y -= 0.3;
   cena.add(m);
   projeteis.push({ m, v: dirTiro.clone().multiplyScalar(58), vida: 2.5 });
-  soltarFaiscas(m.position, 6, 0xffc070, 3, 0.6);
+  soltarFaiscas(m.position, 8, 0xffc070, 4, 0.7);
+  clarao(m.position, 2.2, 0.13);
+  for (let i = 0; i < 3; i++) mundo.soltarChama(m.position.x + dirTiro.x * i * 0.6, m.position.y, m.position.z + dirTiro.z * i * 0.6, 1.6 + i * 0.5, 1.1, 'fumaca');
 }
 function atualizarProjeteis(dt) {
   for (let i = projeteis.length - 1; i >= 0; i--) {
@@ -540,10 +644,10 @@ function criarInimigo(x, z) {
   const telaMat = new THREE.MeshBasicMaterial({ color: 0x3cff9a });
   g.userData.tela.material = telaMat;
   g.position.set(x, 5 + Math.random() * 2, z);
-  cena.add(g);
+  cena.add(g); sombra(g);
   const ini = fase.inimigos;
   drones.push({ tipo: 'drone', g, pos: g.position, energia: ini.energia, estado: 'vindo', t: 0, vel: new THREE.Vector3(), flash: 0, ativo: true, golpeFeito: false, ang: Math.random() * 6.28, telaMat, bob: Math.random() * 6 });
-  tocar.robo();
+  tocar.robo(camera.position.distanceTo(g.position));
 }
 function destruirDrone(d, comPremio) {
   if (!d.ativo) return;
@@ -590,7 +694,7 @@ function atualizarDrones(dt) {
       d.vel.y += ((alvo.y + 0.3 - d.pos.y) * 1.5 - d.vel.y) * Math.min(1, dt * 3);
       u.braçoE.rotation.x = u.braçoD.rotation.x = 0;
       d.telaMat.color.set(0x3cff9a);
-      if (dist < raioAtaque + 0.3) { d.estado = 'preparando'; d.t = 0.55; tocar.lamina(); }
+      if (dist < raioAtaque + 0.3) { d.estado = 'preparando'; d.t = 0.55; tocar.lamina(dist); }
     } else if (d.estado === 'preparando') {
       d.vel.multiplyScalar(Math.max(0, 1 - dt * 6));
       u.braçoE.rotation.x = u.braçoD.rotation.x = -1.4 * (1 - d.t / 0.55);
@@ -607,7 +711,7 @@ function atualizarDrones(dt) {
     } else if (d.estado === 'recuando') {
       d.vel.y -= dt * 1.5;
       u.braçoE.rotation.x = u.braçoD.rotation.x = 0;
-      if (d.t <= 0) { d.estado = 'vindo'; if (Math.random() < 0.3) tocar.robo(); }
+      if (d.t <= 0) { d.estado = 'vindo'; if (Math.random() < 0.3) tocar.robo(dist); }
     }
     // separação entre eles (não se embolam)
     for (const o of drones) {
@@ -736,7 +840,7 @@ function danoChefe(v, fonte) {
     c.energia = 0; c.estado = 'derrotado'; c.t = 2.2;
     for (const d of drones) if (d.ativo) destruirDrone(d, false);
     fila = [];
-    tocar.explosao();
+    tocar.explosao(8);
   }
 }
 
@@ -780,7 +884,7 @@ function atualizarAliado(dt) {
     a.yaw = Math.atan2(-(alvo.pos.x - a.pos.x), -(alvo.pos.z - a.pos.z));
     if (a.espera <= 0) {
       a.espera = BASE.intervaloAliado * (0.85 + Math.random() * 0.3);
-      tocar.escopeta();
+      tocar.escopeta(distJog);
       const boca = tmpV.set(a.pos.x - Math.sin(a.yaw) * 0.9, 1.0, a.pos.z - Math.cos(a.yaw) * 0.9);
       const centro = alvo.tipo === 'chefe' ? tmpV2.set(alvo.pos.x, alvo.pos.y + 1.8, alvo.pos.z) : tmpV2.copy(alvo.pos);
       for (let i = 0; i < 3; i++) traco(boca, new THREE.Vector3(centro.x + (Math.random() - 0.5) * 1.2, centro.y + (Math.random() - 0.5) * 1.2, centro.z + (Math.random() - 0.5) * 1.2), 0xffb060);
@@ -795,7 +899,9 @@ function atualizarAliado(dt) {
   a.g.rotation.y += ((a.yaw - a.g.rotation.y + Math.PI * 3) % (Math.PI * 2) - Math.PI) * Math.min(1, dt * 8);
   a.g.position.y = andando ? Math.abs(Math.sin(a.anim)) * 0.05 : 0;
   a.clarao = Math.max(0, a.clarao - dt);
-  u.conjunto.position.z = a.clarao * 0.6;                      // coice da escopeta: braços e arma recuam juntos
+  u.conjunto.position.z = a.clarao * 0.6;
+  u.conjunto.rotation.z = andando ? Math.sin(a.anim) * 0.035 : 0;                 // balanço do tronco ao andar
+  u.cabeca.rotation.x = andando ? Math.sin(a.anim * 2) * 0.03 : 0;                      // coice da escopeta: braços e arma recuam juntos
 }
 
 // ---------------------------------------------------------------- jogador
@@ -809,7 +915,7 @@ let danoT = 0;
 function flashDano(f) { danoT = 0.25 * f; $('danoTela').style.opacity = String(0.9 * f); }
 
 function perderVida() {
-  jog.vidas--; tocar.vida(); estado = 'morto'; soltarTudo();
+  jog.vidas--; tocar.vida(); estado = 'morto'; soltarTudo(); som.motor(false);
   if (jog.noTanque) { jog.noTanque = false; tanque.g.userData.torre.visible = true; document.body.classList.remove('noTanque'); }
   if (jog.vidas <= 0) {
     aviso('As quatro vidas acabaram.\nA fase vai recomeçar!', 2.8);
@@ -824,15 +930,44 @@ function atualizarMarcos() {
   mundo.marcos.forEach((m, i) => m.luzM.color.set(i <= jog.cp ? 0x5bff7a : 0x777777));
 }
 
+const difAng = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+const limite = (v, m) => v < -m ? -m : v > m ? m : v;
+const _alvoMira = new THREE.Vector3();
+
+// Ajuda de mira no toque: perto de um robô a mira anda mais devagar e é puxada de leve para ele.
+function ajudaMira(dt, mexendo) {
+  let ma = 0.17, achou = false;
+  direcaoOlhar(dirTiro, jog.yaw, jog.pitch);
+  const o = camera.position;
+  for (const a of alvosAtivos()) for (const e of esferasDe(a)) {
+    tmpV.subVectors(e.c, o); const d = tmpV.length();
+    if (d > 45 || d < 0.5) continue;
+    const ang = Math.acos(Math.min(1, tmpV.dot(dirTiro) / d));
+    if (ang < ma) { ma = ang; achou = true; _alvoMira.copy(e.c); }
+  }
+  if (!achou) return 1;
+  const k = 1 - ma / 0.17;
+  if (mexendo && ma > 0.02) {             // já está em cima do robô: não puxa mais
+    const dx = _alvoMira.x - o.x, dy = _alvoMira.y - o.y, dz = _alvoMira.z - o.z;
+    jog.yaw += limite(difAng(Math.atan2(-dx, -dz), jog.yaw), 0.8 * k * dt);
+    jog.pitch += limite(Math.atan2(dy, Math.hypot(dx, dz)) - jog.pitch, 0.6 * k * dt);
+  }
+  return 1 - 0.45 * k;
+}
+
 function atualizarJogador(dt) {
   const mv = lerMovimento();
-  if (mv.x || mv.y) $('controles').classList.add('joyUsado');
-  const sens = entrada.usouToque ? Math.PI * 1.15 / Math.max(innerWidth, 480) : 0.0024;
-  const gx = entrada.olharX * sens, gy = entrada.olharY * sens;
+  const forca = Math.hypot(mv.x, mv.y);
+  if (forca) $('controles').classList.add('joyUsado');
+  const toque = entrada.usouToque;
+  const sens = (toque ? Math.PI * 1.15 / Math.max(innerWidth, 480) : 0.0024) * dados.mira;
+  // no toque, o giro é suavizado em poucos quadros (tira o tranco do dedo)
+  jog.olhX += entrada.olharX * sens; jog.olhY += entrada.olharY * sens;
   entrada.olharX = entrada.olharY = 0;
+  const kOlhar = toque ? Math.min(1, dt * 26) : 1;
+  let gx = jog.olhX * kOlhar, gy = jog.olhY * kOlhar;
+  jog.olhX -= gx; jog.olhY -= gy;
   jog.giroTotal += Math.abs(gx) + Math.abs(gy);
-  jog.balX = THREE.MathUtils.clamp((jog.balX || 0) + gx * 0.5, -0.07, 0.07);
-  jog.balY = THREE.MathUtils.clamp((jog.balY || 0) + gy * 0.5, -0.05, 0.05);
 
   if (entrada.acao) {
     entrada.acao = false;
@@ -842,21 +977,31 @@ function atualizarJogador(dt) {
   if (entrada.pausa) { entrada.pausa = false; pausar(); return; }
 
   jog.esperaTiro -= dt; jog.esperaGolpe -= dt; jog.esperaClique -= dt; tanque.espera -= dt;
-  jog.protecao -= dt;
+  jog.protecao -= dt; jog.batida -= dt;
 
   if (!jog.noTanque) {
+    if (toque) { const f = ajudaMira(dt, forca > 0.1 || entrada.atirando || Math.abs(gx) + Math.abs(gy) > 0.0005); gx *= f; gy *= f; }
     jog.yaw -= gx; jog.pitch = THREE.MathUtils.clamp(jog.pitch - gy, -1.2, 1.2);
+    jog.balX = limite(jog.balX + gx * 0.5, 0.07); jog.balY = limite(jog.balY + gy * 0.5, 0.05);
     const fx = -Math.sin(jog.yaw), fz = -Math.cos(jog.yaw), rx = Math.cos(jog.yaw), rz = -Math.sin(jog.yaw);
     const v = BASE.velocidadeJogador;
+    // andar com peso: acelera e freia em vez de sair e parar de uma vez; de lado e de costas é um pouco mais lento
+    const frente = mv.y * (mv.y < 0 ? 0.8 : 1), lado = mv.x * 0.9;
+    const acel = Math.min(1, dt * (forca > 0.05 ? 10 : 13));
+    jog.vx += ((fx * frente + rx * lado) * v - jog.vx) * acel;
+    jog.vz += ((fz * frente + rz * lado) * v - jog.vz) * acel;
     const ax = jog.pos.x, az = jog.pos.z;
-    jog.pos.x += (fx * mv.y + rx * mv.x) * v * dt;
-    jog.pos.z += (fz * mv.y + rz * mv.x) * v * dt;
+    jog.pos.x += jog.vx * dt; jog.pos.z += jog.vz * dt;
     mundo.limitar(jog.pos, 0.45);
     // não atravessa o tanque parado
     const tx = jog.pos.x - tanque.pos.x, tz = jog.pos.z - tanque.pos.z, td = Math.hypot(tx, tz);
     if (td < 2.5 && td > 0.01) { jog.pos.x = tanque.pos.x + tx / td * 2.5; jog.pos.z = tanque.pos.z + tz / td * 2.5; mundo.limitar(jog.pos, 0.45); }
     const andou = Math.hypot(jog.pos.x - ax, jog.pos.z - az);
-    jog.andado += andou; jog.passo += andou * 1.6;
+    if (dt > 0 && andou < Math.hypot(jog.vx, jog.vz) * dt * 0.6) { jog.vx *= 0.7; jog.vz *= 0.7; }   // encostou numa beirada
+    jog.andado += andou;
+    const passoAntes = Math.floor(jog.passo / Math.PI);
+    jog.passo += andou * 3.4;
+    if (Math.floor(jog.passo / Math.PI) !== passoAntes) tocar.passo(passoAntes);
     // tiro
     if (entrada.atirando && jog.esperaTiro <= 0) {
       if (jog.municao > 0) atirarAK();
@@ -865,31 +1010,52 @@ function atualizarJogador(dt) {
         dica('Sem munição! Use o GOLPE de perto ou pegue uma caixa amarela.', 3);
       }
     }
-    camera.position.set(jog.pos.x, 1.35 + Math.sin(jog.passo) * 0.035, jog.pos.z);
-    camera.rotation.set(jog.pitch, jog.yaw, 0);
+    // câmera: sobe e desce a cada passo, balança de leve para os lados e inclina ao andar de lado
+    const ritmo = Math.min(1, Math.hypot(jog.vx, jog.vz) / v);
+    const lateral = Math.sin(jog.passo) * 0.028 * ritmo;
+    camera.position.set(jog.pos.x + rx * lateral, 1.37 - Math.abs(Math.sin(jog.passo)) * 0.05 * ritmo, jog.pos.z + rz * lateral);
+    jog.rolo += ((-(jog.vx * rx + jog.vz * rz) / v) * 0.022 - jog.rolo) * Math.min(1, dt * 8);
+    camera.rotation.set(jog.pitch, jog.yaw, jog.rolo);
+    sombraJog.visible = true; sombraJog.position.set(jog.pos.x, 0.72, jog.pos.z);
     if (pertoDoTanque() && !mostradas.has('entrar')) dica(T.entrar, 5, 'entrar');
   } else {
-    // pilotando: joystick dirige, arrasto gira o canhão
-    const t = tanque;
-    t.torre -= gx; t.cano = THREE.MathUtils.clamp(t.cano - gy, -0.12, 0.32);
-    t.rumo -= mv.x * BASE.giroTanque * dt * (mv.y < -0.2 ? -1 : 1);
-    t.vel += (mv.y * BASE.velocidadeTanque - t.vel) * Math.min(1, dt * 3.2);
+    // pilotando: o canhão segue a mira; o tanque vira e anda para o lado em que o joystick aponta
+    const t = tanque, vmax = BASE.velocidadeTanque;
+    jog.yaw -= gx; jog.pitch = THREE.MathUtils.clamp(jog.pitch - gy, -0.12, 0.32);
+    let alvoVel = 0;
+    if (forca > 0.12) {
+      const desejado = jog.yaw - Math.atan2(mv.x, mv.y);
+      let dif = difAng(desejado, t.rumo);
+      // joystick para trás: dá ré em vez de dar a volta inteira
+      t.re = t.re ? Math.abs(dif) > 1.8 : Math.abs(dif) > 2.4;
+      if (t.re) dif = difAng(desejado + Math.PI, t.rumo);
+      t.rumo += limite(dif, BASE.giroTanque * dt);
+      const alinhado = Math.max(0, Math.cos(dif));
+      alvoVel = (t.re ? -0.6 : 1) * Math.min(1, forca) * vmax * alinhado * alinhado;
+    }
+    t.vel += (alvoVel - t.vel) * Math.min(1, dt * 2.6);
     const ax = t.pos.x, az = t.pos.z;
     t.pos.x += -Math.sin(t.rumo) * t.vel * dt; t.pos.z += -Math.cos(t.rumo) * t.vel * dt;
     mundo.limitar(t.pos, 2.1);
     const andou = Math.hypot(t.pos.x - ax, t.pos.z - az);
-    if (andou < Math.abs(t.vel) * dt * 0.5) t.vel *= 0.6;
+    if (andou < Math.abs(t.vel) * dt * 0.5) {
+      if (Math.abs(t.vel) > 3.5 && jog.batida <= 0) { jog.batida = 0.8; tocar.batidaTanque(); jog.tremor = Math.max(jog.tremor, 0.12); }
+      t.vel *= 0.6;
+    }
     jog.andado += andou;
     jog.pos.set(t.pos.x, 0, t.pos.z);
-    jog.yaw = t.rumo + t.torre; jog.pitch = t.cano;
+    t.torre = jog.yaw - t.rumo;
     if (entrada.atirando && t.espera <= 0) {
       if (jog.balas > 0) atirarCanhao();
       else if (jog.esperaClique <= 0) { jog.esperaClique = 0.8; tocar.semMunicao(); dica('Sem balas de canhão! Pegue caixas laranja ou saia do tanque.', 3); }
     }
-    if (Math.abs(t.vel) > 0.5 && Math.random() < dt * 3) tocar.motor();
-    camera.position.set(t.pos.x - Math.sin(jog.yaw) * 0.3, 2.45 + Math.sin(jog.andado * 2) * 0.02, t.pos.z - Math.cos(jog.yaw) * 0.3);
+    if (Math.abs(t.vel) > 2 && Math.random() < dt * 9) mundo.soltarChama(t.pos.x + Math.sin(t.rumo) * 2.4 + (Math.random() - 0.5) * 2.6, 0.3, t.pos.z + Math.cos(t.rumo) * 2.4, 1.6, 0.9, 'poeira');
+    const treme = Math.abs(t.vel) / vmax;
+    camera.position.set(t.pos.x - Math.sin(jog.yaw) * 0.3, 2.45 + Math.sin(performance.now() * 0.03) * 0.012 * treme, t.pos.z - Math.cos(jog.yaw) * 0.3);
     camera.rotation.set(jog.pitch, jog.yaw, 0);
+    sombraJog.visible = false;
   }
+  som.motor(jog.noTanque, tanque.vel / BASE.velocidadeTanque);
   if (jog.tremor > 0) {
     jog.tremor -= dt;
     camera.position.x += (Math.random() - 0.5) * jog.tremor * 0.4; camera.position.y += (Math.random() - 0.5) * jog.tremor * 0.4;
@@ -909,7 +1075,7 @@ function atualizarJogador(dt) {
     } else if (cx.tipo === 'canhao' && jog.balas < BASE.balasCanhaoMaximas) {
       jog.balas = Math.min(BASE.balasCanhaoMaximas, jog.balas + cx.qtd); aviso('+' + cx.qtd + ' balas de canhão', 1.2, true);
     } else continue;
-    cx.ativa = false; cx.g.visible = false; cx.volta = 30; tocar.pegar();
+    cx.ativa = false; cx.g.visible = false; tocar.pegar();       // pegou: não volta mais nesta tentativa
   }
   for (let i = drops.length - 1; i >= 0; i--) {
     const dp = drops[i]; dp.vida -= dt; dp.g.rotation.y += dt * 3;
@@ -921,7 +1087,7 @@ function atualizarJogador(dt) {
   // checkpoints
   if (!jog.chefeCp) for (let i = jog.cp + 1; i < D.checkpoints.length; i++) {
     const cp = D.checkpoints[i];
-    if (Math.hypot(cp.x - jog.pos.x, cp.z - jog.pos.z) < 7) { jog.cp = i; atualizarMarcos(); aviso('Checkpoint!', 1.2, true); }
+    if (Math.hypot(cp.x - jog.pos.x, cp.z - jog.pos.z) < 7) { jog.cp = i; atualizarMarcos(); aviso('Checkpoint!', 1.2, true); tocar.checkpoint(); }
   }
 }
 
@@ -929,16 +1095,21 @@ function atualizarVM(dt) {
   const noT = jog.noTanque;
   ak.visible = !noT; painel.visible = noT;
   jog.recuo = Math.max(0, jog.recuo - dt * 9);
-  const mexendo = Math.hypot(entrada.mover.x, entrada.mover.y);
-  const bob = Math.sin(jog.passo) * 0.012 * mexendo;
+  const ritmo = Math.min(1, Math.hypot(jog.vx, jog.vz) / BASE.velocidadeJogador);
+  const bob = -Math.abs(Math.sin(jog.passo)) * 0.012 * ritmo + Math.sin(performance.now() * 0.0018) * 0.002;   // passo + respiração
+  const bobX = Math.sin(jog.passo) * 0.007 * ritmo;
+  for (const c of capsulas) if (c.vida > 0) {
+    c.vida -= dt; c.v.y -= 6 * dt; c.o.position.addScaledVector(c.v, dt); c.o.rotation.x += dt * 20; c.o.rotation.z += dt * 13;
+    if (c.vida <= 0) c.o.visible = false;
+  }
   if (!noT) {
     jog.golpeAnim = Math.max(0, jog.golpeAnim - dt);
     // golpe: a arma desce para a direita, a mão esquerda solta o guarda-mão e o punho vai à frente
     const k = jog.golpeAnim > 0 ? 1 - jog.golpeAnim / 0.3 : 0;
     const desvia = jog.golpeAnim > 0 ? Math.min(1, Math.sin(k * Math.PI) * 1.6) : 0;
     const soco = jog.golpeAnim > 0 ? Math.sin(Math.min(1, k * 1.25) * Math.PI) : 0;
-    ak.position.set(0.17 + desvia * 0.14, -0.175 + bob - desvia * 0.18, -0.44 + jog.recuo * 0.03);
-    ak.rotation.set(jog.recuo * 0.06 - desvia * 0.35, 0.1 + desvia * 0.25, -desvia * 0.45);
+    ak.position.set(0.17 + bobX + desvia * 0.14, -0.175 + bob - desvia * 0.18, -0.44 + jog.recuo * 0.03);
+    ak.rotation.set(jog.recuo * 0.06 - desvia * 0.35, 0.1 + desvia * 0.25, -desvia * 0.45 - jog.rolo * 1.5);
     maos.e.visible = desvia < 0.35;
     punho.visible = !maos.e.visible;
     punho.position.set(-0.2 + soco * 0.14, -0.26 + soco * 0.12, -0.3 - soco * 0.3);
@@ -946,13 +1117,16 @@ function atualizarVM(dt) {
     // balanço: a arma fica um pouco para trás quando a mira gira
     jog.balX *= Math.max(0, 1 - dt * 7); jog.balY *= Math.max(0, 1 - dt * 7);
     armaVM.rotation.set(jog.balY, jog.balX, 0);
+    armaVM.position.set(0, 0, 0);
     const cl = ak.userData.clarao;
     cl.visible = jog.recuo > 0.65; cl.rotation.z = Math.random() * 6;
   } else {
     punho.visible = false;
-    painel.position.set(0, bob * 0.5, jog.recuo * 0.08);
-    painel.userData.alavE.rotation.x = -0.4 - entrada.mover.y * 0.3 - entrada.mover.x * 0.2;
-    painel.userData.alavD.rotation.x = -0.4 - entrada.mover.y * 0.3 + entrada.mover.x * 0.2;
+    armaVM.rotation.set(0, 0, 0);
+    const vt = tanque.vel / BASE.velocidadeTanque;
+    painel.position.set(0, Math.sin(performance.now() * 0.03) * 0.003 * Math.abs(vt), jog.recuo * 0.08);
+    painel.userData.alavE.rotation.x = -0.4 - vt * 0.35 - entrada.mover.x * 0.2;
+    painel.userData.alavD.rotation.x = -0.4 - vt * 0.35 + entrada.mover.x * 0.2;
   }
 }
 
@@ -978,6 +1152,7 @@ function atualizarHUD(dt) {
     $('munAK').classList.toggle('ativo', !v); $('munCanhao').classList.toggle('ativo', v);
     $('molduraTanque').classList.toggle('oculto', !v); $('mira').classList.toggle('tanque', v);
   });
+  hudSet('rec', jog.noTanque && tanque.espera > 0, v => $('mira').classList.toggle('recarregando', v));
   const mostrarBt = jog.noTanque || pertoDoTanque();
   const txtBt = jog.noTanque ? 'SAIR' : 'ENTRAR';
   hudSet('bt', mostrarBt + txtBt, () => { $('btTanque').classList.toggle('oculto', !mostrarBt); $('btTanque').textContent = txtBt; });
@@ -1047,7 +1222,7 @@ function atualizar(dt) {
   atualizarDrones(dt);
   atualizarChefe(dt);
   atualizarProjeteis(dt);
-  mundo.atualizar(dt, jog.pos);
+  mundo.atualizar(dt, jog.pos, camera.position);
   for (const t of tracos) if (t.vida > 0) { t.vida -= dt; t.l.material.opacity = t.vida / 0.07 * 0.9; if (t.vida <= 0) t.l.visible = false; }
   for (const f of faiscas) if (f.vida > 0) {
     f.vida -= dt; f.v.y -= 9 * dt; f.s.position.addScaledVector(f.v, dt); f.s.scale.setScalar(f.tam * Math.max(0.2, f.vida * 2));
@@ -1071,10 +1246,17 @@ function quadro(t) {
     const a = t * 0.00005;
     camera.position.set(Math.sin(a) * 3, 3.2, 6 - (a * 40 % 30));
     camera.rotation.set(-0.08, Math.sin(a * 3) * 0.3, 0);
-    mundo && mundo.atualizar(dt, { z: 999 });
+    mundo && mundo.atualizar(dt, { x: 0, z: 999 }, camera.position);
+    sombraJog.visible = false;
   } else atualizar(dt);
   const ativo = estado === 'jogando' || estado === 'morto' || estado === 'vitoria';
   if (!ativo && quadroN % 3) return;      // parado: desenha menos para poupar bateria
+  if (flashT > 0) { flashT -= dt; if (flashT <= 0) luzFlash.intensity = 0; }
+  if (sombrasLigadas) posicionarSol();
+  for (const b of blobs) {
+    b.m.visible = !sombrasLigadas && b.alvo.visible;
+    if (b.m.visible) { b.m.position.set(b.alvo.position.x, 0.05, b.alvo.position.z); b.m.scale.setScalar(b.r * Math.max(0.5, 1 - b.alvo.position.y * 0.08)); }
+  }
   renderer.clear();
   renderer.render(cena, camera);
   if (ativo) { renderer.clearDepth(); renderer.render(cenaVM, camVM); }
@@ -1083,7 +1265,12 @@ function quadro(t) {
     medT += dt; medN++;
     if (medT > 3) {
       const fps = medN / medT; medT = 0; medN = 0;
-      if (fps < 40 && razaoPixel > 0.7) { razaoPixel = Math.max(0.7, razaoPixel - 0.2); renderer.setPixelRatio(razaoPixel); redimensionar(); }
+      // no automático: primeiro baixa a resolução, depois desliga as sombras, depois baixa mais um pouco
+      if (fps < 42 && dados.graficos === 'auto') {
+        if (razaoPixel > 1.05) { razaoPixel = Math.max(1, razaoPixel - 0.3); renderer.setPixelRatio(razaoPixel); redimensionar(); }
+        else if (sombrasLigadas) ligarSombras(false);
+        else if (razaoPixel > 0.75) { razaoPixel = Math.max(0.75, razaoPixel - 0.15); renderer.setPixelRatio(razaoPixel); redimensionar(); }
+      }
       window.__cmFps = Math.round(fps);
     }
   }
@@ -1094,6 +1281,7 @@ montarControles({
   canvas, zonaJoy: $('zonaJoy'), zonaOlhar: $('zonaOlhar'), base: $('base'), pino: $('pino'),
   btAtirar: $('btAtirar'), btGolpe: $('btGolpe'), btTanque: $('btTanque'), btPausa: $('btPausa'),
 });
+aplicarNivel(nivelDe(dados.graficos));
 redimensionar();
 montarFase(1);
 irParaMenu();
@@ -1106,5 +1294,13 @@ window.__cm = {
   get estado() { return estado; }, jog, entrada,
   get tanque() { return tanque; }, get aliado() { return aliado; }, get chefe() { return chefe; },
   get drones() { return drones; }, get mundo() { return mundo; }, get dados() { return dados; },
-  comecarFase, pausar, retomar, danoJogador, renderer, camera,
+  comecarFase, pausar, retomar, danoJogador, renderer, camera, cena, sol, aplicarNivel,
+  // teste automático: anda o jogo "seg" segundos de uma vez, sem depender da tela estar visível
+  avancar(seg, passo = 1 / 60) {
+    const n = Math.round(seg / passo);
+    for (let i = 0; i < n && estado !== 'menu' && estado !== 'pausado' && estado !== 'tela'; i++) atualizar(passo);
+    posicionarSol(); renderer.clear(); renderer.render(cena, camera); renderer.clearDepth(); renderer.render(cenaVM, camVM);
+    return estado;
+  },
+  get nivel() { return nivel; }, get sombras() { return sombrasLigadas; }, get pixel() { return razaoPixel; },
 };

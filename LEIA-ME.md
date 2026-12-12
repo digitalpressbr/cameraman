@@ -1,4 +1,4 @@
-# Cameraman: Batalha na Floresta (versão 0.1.2, 12/12/2026)
+# Cameraman: Batalha na Floresta (versão 0.2.0, 12/12/2026)
 
 Jogo de ação em primeira pessoa para navegador de celular e tablet, deitado.
 Feito com Three.js (cópia local na pasta `vendor`, nada vem da internet durante a partida).
@@ -43,6 +43,8 @@ porque o navegador bloqueia módulos em `file://`).
 
 ## Controles
 
+No tanque: o canhão segue a mira; o tanque vira e anda para o lado em que o joystick aponta (para trás, dá ré).
+
 Toque: lado esquerdo = joystick (aparece onde o dedo encostar); lado direito = arrastar para olhar e mirar;
 ATIRAR (segurar = rajada; arrastar o dedo em cima dele também mira); GOLPE (bate de perto, não gasta munição);
 ENTRAR/SAIR aparece perto do tanque; II = pausa.
@@ -57,7 +59,8 @@ F ou botão direito = golpe, E = tanque, P ou Esc = pausa.
   3 segundos sem levar dano.
 - **Perdeu as quatro vidas:** só a fase atual recomeça do zero, com quatro vidas.
 - **Checkpoints:** postes com luz no caminho (ficam verdes); na luta do chefe, o checkpoint passa a ser a entrada da arena.
-- **Munição:** caixa amarela = +30 da AK; caixa laranja = +4 balas do canhão. Basta passar por cima. Cada caixa volta 30 s depois.
+- **Munição:** caixa amarela = +30 da AK; caixa laranja = +4 balas do canhão. Basta passar por cima. Caixa pega não volta mais
+  naquela tentativa da fase (só quando a fase recomeça).
   Robô pequeno derrotado às vezes deixa uma caixinha de +15. Sem munição, o GOLPE sempre funciona.
 - **Aliado:** anda pelo mesmo caminho que o jogador fez (nunca atravessa árvore caída), não colide com ninguém,
   não morre. No chefe, os tiros dele param de tirar energia quando o chefe chega a 30%: o final é sempre do jogador.
@@ -66,6 +69,16 @@ F ou botão direito = golpe, E = tanque, P ou Esc = pausa.
 - **Melhorias:** uma por fase vencida. Jogar a mesma fase de novo deixa trocar a escolha daquela fase (não acumula duas vezes).
 - **Tanque:** a pé, os robôs tiram energia do jogador; dentro do tanque, tiram resistência do tanque. Tanque com resistência
   zerada desliga, o jogador desce e continua a pé.
+
+## O que mudou na versão 0.2.0
+
+- Sons refeitos para alto-falante de celular e tablet (o canhão antigo era grave demais e não saía): AK, escopeta, canhão com eco e
+  recarga, explosão, passos, motor e esteira do tanque, bola de fogo descendo, fogo crepitando, árvore rangendo e caindo.
+- Caixa de munição pega não reaparece.
+- Bola de fogo vem do céu pela frente, bem à vista; a árvore fica logo na entrada do caminho, pega fogo, range, cai e continua queimando.
+- Gráficos: céu com sol e nuvens, sombras, grama, moitas, flores, chão com textura, reflexo do céu nos metais, clarão de tiro,
+  cápsulas da AK, poeira e fumaça. Ajuste em Som e ajustes › Gráficos (automático, alto, médio, leve).
+- Andar com aceleração e freio, passo com balanço de câmera, mira suavizada e com ajuda no toque, velocidade da mira ajustável.
 
 ## Arquivos
 
