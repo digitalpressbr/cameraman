@@ -1,4 +1,4 @@
-# Cameraman: Batalha na Floresta (versão 0.2.0, 12/12/2026)
+# Cameraman: Batalha na Floresta (versão 0.2.1, 12/12/2026)
 
 Jogo de ação em primeira pessoa para navegador de celular e tablet, deitado.
 Feito com Three.js (cópia local na pasta `vendor`, nada vem da internet durante a partida).

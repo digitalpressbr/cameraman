@@ -333,9 +333,9 @@ export function criarMundo(cena, fase, qualidade) {
 
   const texBola = texturaBola(), texCh = texturaChama();
   const mats = {
-    fogo: new THREE.SpriteMaterial({ map: texCh, color: 0xff8a28, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false }),
+    fogo: new THREE.SpriteMaterial({ map: texCh, color: 0xffffff, depthWrite: false, transparent: true, toneMapped: false }),   // cor da própria textura: aparece laranja até contra o céu claro
     brasa: new THREE.SpriteMaterial({ map: texBola, color: 0xffd060, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }),
-    fumaca: new THREE.SpriteMaterial({ map: texBola, color: 0x3a3a3a, depthWrite: false, transparent: true, opacity: 0.45 }),
+    fumaca: new THREE.SpriteMaterial({ map: texBola, color: 0x55524e, depthWrite: false, transparent: true, opacity: 0.24 }),
     poeira: new THREE.SpriteMaterial({ map: texBola, color: 0xb59a78, depthWrite: false, transparent: true, opacity: 0.4 }),
   };
   const mBolaBrilho = new THREE.SpriteMaterial({ map: texBola, color: 0xff6a10, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false, toneMapped: false });
@@ -542,7 +542,7 @@ function texturaChama() {
   const x = cv.getContext('2d');
   x.translate(32, 60); x.scale(1, 1.45);
   const g = x.createRadialGradient(0, 4, 1, 0, 0, 24);
-  g.addColorStop(0, 'rgba(255,255,230,1)'); g.addColorStop(0.35, 'rgba(255,210,90,0.9)'); g.addColorStop(0.7, 'rgba(255,110,20,0.45)'); g.addColorStop(1, 'rgba(255,60,0,0)');
+  g.addColorStop(0, 'rgba(255,240,170,1)'); g.addColorStop(0.3, 'rgba(255,190,60,0.95)'); g.addColorStop(0.65, 'rgba(255,110,20,0.6)'); g.addColorStop(1, 'rgba(230,50,0,0)');
   x.fillStyle = g; x.beginPath(); x.arc(0, 0, 24, 0, 6.3); x.fill();
   _texChama = new THREE.CanvasTexture(cv);
   return _texChama;
