@@ -484,7 +484,7 @@ function atualizarBotoesSom() {
   $('volSom').value = Math.round(dados.som.volume * 100);
   $('volMira').value = Math.round(dados.mira * 100);
   $('btGraficos').textContent = NOMES_GRAF[dados.graficos];
-  $('btTiroAuto').textContent = dados.tiroAuto ? 'Tiro automático: ligado (AK e canhão)' : 'Tiro automático: desligado';
+  $('btTiroAuto').textContent = dados.tiroAuto ? 'Tiro automático da AK: ligado' : 'Tiro automático da AK: desligado';
 }
 function trocarSom() {
   dados.som.ligado = !dados.som.ligado; som.configurar(dados.som); salvar.gravar(dados); atualizarBotoesSom();
@@ -1132,9 +1132,8 @@ function atualizarJogador(dt) {
     jog.andado += andou;
     jog.pos.set(t.pos.x, 0, t.pos.z);
     t.torre = jog.yaw - t.rumo;
-    // com o tiro automático ligado, o canhão dispara sozinho quando a mira está em cima de um robô
-    const autoCanhao = dados.tiroAuto && jog.balas > 0 && t.espera <= 0 && !!raio(camera.position, direcaoOlhar(dirTiro, jog.yaw, jog.pitch), 60);
-    if ((entrada.atirando || autoCanhao) && t.espera <= 0) {
+    // o canhão NUNCA atira sozinho, nem com o tiro automático ligado: as balas são poucas e quem decide o disparo é o jogador
+    if (entrada.atirando && t.espera <= 0) {
       if (jog.balas > 0) atirarCanhao();
       else if (jog.esperaClique <= 0) { jog.esperaClique = 0.8; tocar.semMunicao(); dica('Sem balas de canhão! Pegue caixas laranja ou saia do tanque.', 3); }
     }

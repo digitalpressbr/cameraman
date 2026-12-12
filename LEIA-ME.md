@@ -1,4 +1,4 @@
-# Cameraman: Batalha na Floresta (versão 0.6.0, 12/12/2026)
+# Cameraman: Batalha na Floresta (versão 0.6.1, 12/12/2026)
 
 Jogo de ação em primeira pessoa para navegador de celular e tablet, deitado.
 Feito com Three.js (cópia local na pasta `vendor`, nada vem da internet durante a partida).
@@ -73,8 +73,8 @@ F ou botão direito = golpe, E = tanque, P ou Esc = pausa.
 
 ## O que mudou na versão 0.6.0
 
-- Tiro automático vale também para o canhão do tanque (e no computador): com a opção ligada, dispara sozinho quando a mira está em
-  cima de um robô; fora do alvo não gasta bala.
+- Tiro automático: vale só para a AK-47 (também no computador). Na versão 0.6.0 valia para o canhão; saiu na 0.6.1, a pedido,
+  porque gastava as poucas balas do canhão. O canhão dispara só no botão.
 - Canhão mais explosivo: vários estrondos somados, estalo, sopro, eco comprido e tremor mais forte.
 - Tanque refeito com mais detalhe: esteira oca com as rodas por dentro, roletes, saias em chapas, poeira na parte de baixo, faróis
   com proteção, escotilha e periscópios, elos de reserva, pá, cabo de aço, galões, número e estrela na torre, mira, metralhadoras.
