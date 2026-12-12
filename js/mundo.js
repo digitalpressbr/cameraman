@@ -177,6 +177,19 @@ export function criarMundo(cena, fase, qualidade) {
       n.position.set(Math.cos(a) * 118, y, Math.sin(a) * 118);
       const l = 46 + rnd() * 52; n.scale.set(l, l * 0.42, 1); n.renderOrder = -8; ceu.add(n);
     }
+    // céu de foto: quando carrega, entra no lugar do céu desenhado (o sol da foto já está na direção da luz do jogo)
+    if (cen.ceuFoto) {
+      mundo.corHorizonte = new THREE.Color(cen.ceuFoto.horizonte);
+      tex.ceuFoto(t => {
+        if (!ceu.parent) return;                                  // a fase já foi trocada
+        const gf = new THREE.SphereGeometry(134, 40, 20); gf.scale(-1, 1, 1);
+        const foto = new THREE.Mesh(gf, new THREE.MeshBasicMaterial({ map: t, fog: false, depthWrite: false, toneMapped: false }));
+        foto.renderOrder = -10;
+        for (const o of [...ceu.children]) ceu.remove(o);
+        ceu.add(foto); mundo.cupula = foto;
+        if (mundo.aoTrocarCeu) mundo.aoTrocarCeu();
+      });
+    }
   }
 
   // ---------------- chão: capim e terra de verdade (duas texturas misturadas pela máscara do caminho)
@@ -244,11 +257,12 @@ export function criarMundo(cena, fase, qualidade) {
   }
   const tCasca = tex.casca();
   const mTronco = new THREE.MeshLambertMaterial({ map: tCasca });
+  const mTroncoPinho = new THREE.MeshLambertMaterial({ map: tex.cascaPinho() });
   const mPinho = new THREE.MeshLambertMaterial({ map: tex.pinheiroInteiro(), alphaTest: 0.42 });
   const mCopa = new THREE.MeshLambertMaterial({ map: tex.copaInteira(), alphaTest: 0.42 });
   const gTroncoPinho = new THREE.CylinderGeometry(0.11, 0.3, 4.4, 8, 1, true); gTroncoPinho.translate(0, 2.2, 0);
   const gTroncoCopa = new THREE.CylinderGeometry(0.2, 0.36, 4.0, 8, 1, true); gTroncoCopa.translate(0, 2.0, 0);
-  for (const g of [gTroncoPinho, gTroncoCopa]) { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * 2, u.getY(i) * 3); }
+  for (const g of [gTroncoPinho, gTroncoCopa]) { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * 1, u.getY(i) * 2.2); }
   const gPinho = planosCruzados(qualidade.planosArvore, 4.8, 9.2, 0.9);
   const gCopa = planosCruzados(qualidade.planosArvore, 6.8, 6.8, 2.2, { inclinado: 0.12 });
   const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), v4 = new THREE.Vector3(), e4 = new THREE.Vector3();
@@ -277,7 +291,7 @@ export function criarMundo(cena, fase, qualidade) {
   for (const p of pontos) { const k = Math.floor((30 - p.z) / FAIXA); if (!faixas.has(k)) faixas.set(k, []); faixas.get(k).push(p); }
   for (const lista of faixas.values()) {
     const pin = lista.filter(p => p.tipo === 0), cop = lista.filter(p => p.tipo === 1);
-    instanciar(gTroncoPinho, mTronco, pin, null, { sombra: true });
+    instanciar(gTroncoPinho, mTroncoPinho, pin, null, { sombra: true });
     instanciar(gTroncoCopa, mTronco, cop, null, { sombra: true });
     instanciar(gPinho, mPinho, pin, tom, { sombra: true });
     instanciar(gCopa, mCopa, cop, tom, { sombra: true });
@@ -325,9 +339,10 @@ export function criarMundo(cena, fase, qualidade) {
   const gPedra = geoPedra(1.7);
   const tPedra = tex.pedra();
   const mPedra = new THREE.MeshLambertMaterial({ map: tPedra });
+  const mPedraGrande = new THREE.MeshStandardMaterial({ map: tPedra, normalMap: tex.pedraRelevo(), roughness: 0.92, metalness: 0 });
   instanciar(gPedra, mPedra, pedrasEnfeite, p => cor.setRGB(0.8 + p.cor * 0.3, 0.8 + p.cor * 0.3, 0.8 + p.cor * 0.28), { sombra: true, recebe: true });
   D.pedras.forEach((p, i) => {
-    const m = new THREE.Mesh(geoPedra(3 + i * 2.3), mPedra);
+    const m = new THREE.Mesh(geoPedra(3 + i * 2.3), mPedraGrande);
     m.position.set(p.x, p.r * 0.4, p.z); m.scale.set(p.r * 1.15, p.r * 1.5, p.r * 1.15); m.rotation.y = p.x;
     m.castShadow = true; m.receiveShadow = true;
     mundo.objetos.add(m);
@@ -338,7 +353,7 @@ export function criarMundo(cena, fase, qualidade) {
   function criarArvoreFogo(a) {
     const g = new THREE.Group(); g.position.set(a.x, 0, a.z);
     const giro = new THREE.Group(); g.add(giro);      // gira para cair
-    const tMat = new THREE.MeshLambertMaterial({ map: tCasca });
+    const tMat = new THREE.MeshLambertMaterial({ map: tex.cascaPinho() });
     const tronco = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.5, 7.4, 9, 1, true), tMat);
     tronco.position.y = 3.7;
     const fMat = new THREE.MeshLambertMaterial({ map: tex.pinheiroInteiro(), alphaTest: 0.42, color: 0xffffff, emissive: 0x000000 });

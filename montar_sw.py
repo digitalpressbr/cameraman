@@ -2,10 +2,11 @@
 # Rodar SEMPRE antes de publicar: é o código novo que faz o tablet e o celular baixarem a atualização sozinhos.
 import os, re, io, hashlib
 aqui = os.path.dirname(os.path.abspath(__file__))
-PASTAS = ['', 'css', 'js', 'vendor', 'img']
-FORA = {'sw.js', 'montar_sw.py', 'LEIA-ME.md', '.gitignore', '.nojekyll', 'THREE-LICENSE.txt'}
+PASTAS = ['', 'css', 'js', 'vendor', 'img', 'img/tex', 'som']
+FORA = {'sw.js', 'montar_sw.py', 'LEIA-ME.md', '.gitignore', '.nojekyll', 'THREE-LICENSE.txt', 'ceu.json', 'CREDITOS.md'}
 arquivos = []
 for p in PASTAS:
+    if not os.path.isdir(os.path.join(aqui, p)): continue
     for nome in sorted(os.listdir(os.path.join(aqui, p))):
         cam = os.path.join(aqui, p, nome)
         if os.path.isfile(cam) and nome not in FORA and not nome.startswith('_'):

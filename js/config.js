@@ -3,7 +3,7 @@
 // "implementada: false" = fase planejada, ainda em construção.
 // "referencia" = imagem de consulta em Jogos\cameraman-referencias (fora do jogo; ver docs/referencias-visuais.md).
 
-export const VERSAO = '0.4.0';
+export const VERSAO = '0.5.0';
 
 export const BASE = {
   energiaJogador: 100,
@@ -47,7 +47,7 @@ export const FASES = [
     numero: 1, referencia: 'fase-01-tv-man-roxo.jpg', implementada: true,
     chefe: 'TV Man Roxo Menor',
     resumo: 'Voa baixo, se aproxima e ataca com duas lâminas.',
-    cenario: { ceu: 0x8fc4ee, nevoa: 0xa9c9a0, chao: 0x5d7a3a, caminho: 0x967854 },
+    cenario: { ceu: 0x8fc4ee, nevoa: 0xa9c9a0, chao: 0x5d7a3a, caminho: 0x967854, ceuFoto: { horizonte: 0xc7cad4 } },
     inimigos: { energia: 30, velocidade: 4.2, dano: 8, maxSimultaneos: 4 },
     chefeDados: { energia: 420, dano: 15, velocidadeInvestida: 17 },
     tutorial: true,

@@ -229,6 +229,7 @@ function montarFase(n) {
   cena.fog = new THREE.Fog(mundo.corHorizonte, 32, 108);
   D = mundo.desenho;
   criarAmbiente();
+  mundo.aoTrocarCeu = () => { ambienteFeito = false; criarAmbiente(); cena.fog.color.copy(mundo.corHorizonte); };   // céu de foto carregou: refaz o reflexo
   mundo.aoLancarBola = a => { if (a.bloqueia) dica('Olhe para o céu! Vem vindo uma bola de fogo!', 3, 'bola'); };
   mundo.aoAcertarArvore = (a, d) => {
     jog.tremor = Math.max(jog.tremor, 0.4 / (1 + d / 14));

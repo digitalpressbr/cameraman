@@ -43,6 +43,29 @@ export function iniciar() {
 
   curvaDist = new Float32Array(1024);
   for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; curvaDist[i] = Math.tanh(x * 3.2); }
+  carregarAmostras();
+}
+
+// ---------------- sons gravados de uso livre (CC0, ver CREDITOS.md). Enquanto não carregam, ou se faltarem,
+// o jogo usa os sons feitos na hora, mais abaixo.
+const amostras = {};
+const ARQUIVOS_SOM = { tiro1: 'tiro1.mp3', tiro2: 'tiro2.mp3', tiro3: 'tiro3.mp3', escopeta: 'escopeta.mp3', canhao: 'canhao.mp3', canhao2: 'canhao2.mp3',
+  explosao: 'explosao.mp3', estouro: 'estouro.mp3', motor: 'motor.wav' };
+function carregarAmostras() {
+  for (const nome in ARQUIVOS_SOM) {
+    fetch('som/' + ARQUIVOS_SOM[nome]).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(dados => new Promise((ok, erro) => ctx.decodeAudioData(dados, ok, erro)))
+      .then(buf => { amostras[nome] = buf; }).catch(() => {});
+  }
+}
+// toca um som gravado; devolve false se ele ainda não estiver disponível
+function amostra(nome, { vol = 1, taxa = 1, ecoQtd = 0, inicio = 0 } = {}) {
+  const b = amostras[nome];
+  if (!ctx || !b) return false;
+  const src = ctx.createBufferSource(); src.buffer = b; src.playbackRate.value = taxa;
+  const g = ctx.createGain(); g.gain.value = vol;
+  src.connect(g); saida(g, ecoQtd);
+  src.start(ctx.currentTime + inicio);
+  return true;
 }
 
 export function suspender() { if (ctx && ctx.state === 'running') ctx.suspend(); }
@@ -93,6 +116,12 @@ const var_ = () => 0.93 + Math.random() * 0.14;
 export const tocar = {
   // AK-47: estalo seco + corpo + batida + eco curto
   ak() {
+    if (amostra('tiro' + (1 + (Math.random() * 3 | 0)), { vol: 0.85, taxa: 0.92 + Math.random() * 0.14, ecoQtd: 0.3 })) {
+      tom({ f1: 200, f2: 70, dur: 0.08, vol: 0.28, tipo: 'triangle', dist: true });          // soco grave por baixo do estampido
+      tom({ f1: 2100, f2: 1500, dur: 0.02, vol: 0.05, tipo: 'square', inicio: 0.05 });        // ferrolho
+      ruido({ dur: 0.03, f: 2600, q: 3, vol: 0.06, inicio: 0.07 });                           // cápsula saindo
+      return;
+    }
     const p = var_();
     ruido({ dur: 0.045, f: 3200 * p, vol: 0.5, tipo: 'highpass', q: 0.5 });
     ruido({ dur: 0.12, f: 950 * p, q: 0.7, vol: 0.6, ecoQtd: 0.25 });
@@ -102,6 +131,11 @@ export const tocar = {
     ruido({ dur: 0.22, f: 700 * p, q: 0.5, vol: 0.13, tipo: 'lowpass', inicio: 0.11, ecoQtd: 0.5 });   // estampido voltando da mata
   },
   escopeta(d = 0) {
+    if (amostra('escopeta', { vol: 0.8 * longe(d), taxa: 0.82 + Math.random() * 0.08, ecoQtd: 0.5 })) {
+      ruido({ dur: 0.035, f: 1500, q: 2, vol: 0.14 * longe(d), inicio: 0.38 });               // bomba para trás
+      ruido({ dur: 0.035, f: 1900, q: 2, vol: 0.14 * longe(d), inicio: 0.52 });               // bomba para frente
+      return;
+    }
     const v = longe(d), p = var_();
     ruido({ dur: 0.06, f: 2200, vol: 0.4 * v, tipo: 'highpass', q: 0.5 });
     ruido({ dur: 0.26, f: 520 * p, q: 0.6, vol: 0.6 * v, ecoQtd: 0.5 });
@@ -111,6 +145,13 @@ export const tocar = {
   },
   // canhão do tanque: sopro forte, estalo, estrondo com harmônicos e eco longo
   canhao() {
+    if (amostra('canhao', { vol: 1, taxa: 0.86, ecoQtd: 0.7 })) {
+      amostra('canhao2', { vol: 0.55, taxa: 0.7, ecoQtd: 0.5 });
+      tom({ f1: 170, f2: 45, dur: 0.65, vol: 0.5, tipo: 'sawtooth', dist: true });             // peso do estrondo
+      tom({ f1: 900, f2: 860, dur: 0.35, vol: 0.05, tipo: 'sine', inicio: 0.05 });            // metal da torre
+      tocar.recarga(0.7);
+      return;
+    }
     ruido({ dur: 0.09, f: 1800, vol: 0.7, tipo: 'highpass', q: 0.5 });
     ruido({ dur: 0.6, f: 2600, f2: 320, q: 0.5, vol: 0.95, tipo: 'lowpass', ecoQtd: 0.9 });
     tom({ f1: 170, f2: 45, dur: 0.65, vol: 0.7, tipo: 'sawtooth', dist: true });
@@ -126,6 +167,10 @@ export const tocar = {
     tom({ f1: 260, f2: 180, dur: 0.09, vol: 0.16, tipo: 'square', inicio: inicio + 0.3 });
   },
   explosao(d = 0) {
+    if (amostra('explosao', { vol: 0.95 * longe(d), taxa: 0.9 + Math.random() * 0.25, ecoQtd: 0.6 })) {
+      if (d < 25) amostra('estouro', { vol: 0.5 * longe(d), taxa: 0.7 + Math.random() * 0.2 });
+      return;
+    }
     const v = longe(d);
     ruido({ dur: 0.07, f: 1600, vol: 0.5 * v, tipo: 'highpass', q: 0.5 });
     ruido({ dur: 0.75, f: 2000, f2: 240, q: 0.5, vol: 0.85 * v, tipo: 'lowpass', ecoQtd: 0.8 });
@@ -231,6 +276,21 @@ export const tocar = {
 // Motor do tanque: liga ao entrar; o ronco sobe com a velocidade.
 export function motor(ativo, vel = 0) {
   if (!ctx) return;
+  if (!motorNo && amostras.motor) {
+    if (!ativo) return;
+    // motor gravado, em laço: a rotação sobe com a velocidade
+    const src = ctx.createBufferSource(); src.buffer = amostras.motor; src.loop = true;
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2400;
+    const g = ctx.createGain(); g.gain.value = 0;
+    src.connect(f); f.connect(g); g.connect(mestre); src.start();
+    motorNo = { gravado: true, src, g };
+  }
+  if (motorNo && motorNo.gravado) {
+    const t = ctx.currentTime, v = Math.min(1, Math.abs(vel));
+    motorNo.g.gain.setTargetAtTime(ativo ? 0.3 + v * 0.3 : 0, t, 0.15);
+    motorNo.src.playbackRate.setTargetAtTime(0.8 + v * 0.55, t, 0.25);
+    return;
+  }
   if (!motorNo) {
     if (!ativo) return;
     const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 52;

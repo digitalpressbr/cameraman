@@ -1,7 +1,8 @@
-# Cameraman: Batalha na Floresta (versão 0.4.0, 12/12/2026)
+# Cameraman: Batalha na Floresta (versão 0.5.0, 12/12/2026)
 
 Jogo de ação em primeira pessoa para navegador de celular e tablet, deitado.
 Feito com Three.js (cópia local na pasta `vendor`, nada vem da internet durante a partida).
+Texturas, céu e parte dos sons são de uso livre (CC0); a lista está em `CREDITOS.md`.
 Desenvolvido por Digital Press BR.
 
 ## Documentos e referências
@@ -69,6 +70,15 @@ F ou botão direito = golpe, E = tanque, P ou Esc = pausa.
 - **Melhorias:** uma por fase vencida. Jogar a mesma fase de novo deixa trocar a escolha daquela fase (não acumula duas vezes).
 - **Tanque:** a pé, os robôs tiram energia do jogador; dentro do tanque, tiram resistência do tanque. Tanque com resistência
   zerada desliga, o jogador desce e continua a pé.
+
+## O que mudou na versão 0.5.0
+
+- Texturas de foto e céu de 360 graus de uso livre (Poly Haven, CC0): chão de mata, terra, casca, pedra com relevo, madeira da AK,
+  camuflagem do tanque sobre chapa pintada de verdade e céu com nuvens. O reflexo dos metais vem desse céu.
+- Sons gravados de uso livre (OpenGameArt, CC0): tiros, escopeta, canhão, explosões e motor do tanque. Passos, fogo e robôs continuam
+  gerados pelo jogo. Se um arquivo faltar, o jogo usa o som gerado no lugar.
+- Fontes e licenças em `CREDITOS.md`. Os originais ficam em `Jogos\cameraman-fontes\` (fora do jogo), com os roteiros que
+  preparam as imagens (`scripts/preparar_texturas.py`) e os sons (`scripts/preparar_sons.py`).
 
 ## O que mudou na versão 0.4.0
 

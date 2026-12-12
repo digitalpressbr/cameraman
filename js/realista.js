@@ -122,7 +122,8 @@ export function criarTanque() {
     g.add(malha(caixaRedonda(0.5, 0.2, 0.9, 0.03, 1), camo, 1.2 * lado, 1.2, 1.3));
     g.add(girar(malha(cil(0.07, 0.07, 0.5, 10), acoEscuro, 0.75 * lado, 1.2, 2.28), 0.25));
   }
-  g.add(malha(new THREE.BoxGeometry(1.5, 0.04, 0.9), acoEscuro, 0, 1.32, 1.5));
+  const mChapa = material('chapa', () => { const t = tex.chapa(); return new THREE.MeshStandardMaterial({ map: t, metalness: 0.7, roughness: 0.55 }); });
+  g.add(malha(new THREE.BoxGeometry(1.5, 0.04, 0.9), mChapa, 0, 1.32, 1.5));
   for (let i = 0; i < 7; i++) g.add(malha(new THREE.BoxGeometry(1.46, 0.03, 0.04), aco, 0, 1.345, 1.12 + i * 0.125));
 
   // torre (gira com a mira)

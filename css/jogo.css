@@ -217,3 +217,6 @@ body.noTanque #btAtirarE { bottom: calc(var(--sa-b) + 46vh); }
 #telaPausa .botoes button { padding: 0.9vh 2vw; }
 
 #telaNome { z-index: 55; }   /* dá para escrever o nome com o aparelho em pé */
+
+/* botão do tanque fica acima do GOLPE, para não cobrir a contagem de munição */
+#btTanque { right: calc(var(--sa-r) + 3vw + var(--u) * 19); bottom: calc(var(--sa-b) + 3vh + var(--u) * 13); }
