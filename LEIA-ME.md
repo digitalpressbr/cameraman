@@ -1,4 +1,4 @@
-# Cameraman: Batalha na Floresta (versão 0.2.1, 12/12/2026)
+# Cameraman: Batalha na Floresta (versão 0.3.0, 12/12/2026)
 
 Jogo de ação em primeira pessoa para navegador de celular e tablet, deitado.
 Feito com Three.js (cópia local na pasta `vendor`, nada vem da internet durante a partida).
@@ -70,6 +70,15 @@ F ou botão direito = golpe, E = tanque, P ou Esc = pausa.
 - **Tanque:** a pé, os robôs tiram energia do jogador; dentro do tanque, tiram resistência do tanque. Tanque com resistência
   zerada desliga, o jogador desce e continua a pé.
 
+## Instalar e atualizar (versão 0.3.0)
+
+- Quem abre o link no navegador do celular ou do tablet cai na tela INSTALAR AGORA. O jogo vira aplicativo, com ícone próprio
+  (sem a marca do Chrome), abre em tela cheia e deitado, e funciona sem internet.
+- Atualização automática: ao abrir o jogo com internet (ou voltar para ele), o aparelho confere se saiu versão nova, baixa tudo,
+  troca de uma vez e recarrega. No meio de uma partida, espera a volta ao menu. O botão "Atualizar" do menu força a conferência.
+- **Para publicar:** subir `VERSAO` em `js/config.js`, rodar `python montar_sw.py` (gera o `sw.js` com o código da versão) e só
+  então `git add -A`, `git commit` e `git push`. Sem o `montar_sw.py`, os aparelhos não percebem a versão nova.
+
 ## O que mudou na versão 0.2.0
 
 - Sons refeitos para alto-falante de celular e tablet (o canhão antigo era grave demais e não saía): AK, escopeta, canhão com eco e
@@ -90,4 +99,5 @@ F ou botão direito = golpe, E = tanque, P ou Esc = pausa.
 - `js/controles.js`: toque, teclado e mouse
 - `js/som.js`: sons gerados na hora (Web Audio)
 - `js/salvar.js`: progresso guardado no aparelho
-- `sw.js`, `manifest.webmanifest`: instalação na tela inicial e uso sem internet
+- `js/instalar.js`: tela de instalar e atualização automática
+- `sw.js` (gerado por `montar_sw.py`), `manifest.webmanifest`: instalação como aplicativo e uso sem internet

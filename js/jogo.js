@@ -6,6 +6,7 @@ import * as som from './som.js';
 import { tocar } from './som.js';
 import { entrada, montarControles, lerMovimento, soltarTudo, tocaTela } from './controles.js';
 import { criarMundo } from './mundo.js';
+import * as instalar from './instalar.js';
 import { criarCameraman, armarAliado, criarDrone, criarTVManRoxo, criarTanque, criarAK, criarMaosAK, criarPunhoFechado, criarPainelTanque, mat, texturaBola } from './modelos.js';
 
 window.__cmIniciado = true;
@@ -338,6 +339,7 @@ function irParaMenu() {
   $('btContinuar').disabled = !dados.jaJogou;
   $('dicaInicio').textContent = movel ? 'Jogue com o aparelho deitado.' : 'No computador: W A S D anda, mouse mira, clique atira, F golpe, E tanque, P pausa.';
   mostrarTela('telaInicio');
+  instalar.aoVoltarMenu();
 }
 
 function abrirFases() {
@@ -1287,7 +1289,8 @@ montarFase(1);
 irParaMenu();
 requestAnimationFrame(quadro);
 
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+// instalação como app e atualização automática (no meio da partida, a atualização espera a volta ao menu)
+instalar.iniciar({ movel, podeRecarregar: () => estado === 'menu' || estado === 'carregando' });
 
 // ganchos para teste automático (não interferem no jogo)
 window.__cm = {

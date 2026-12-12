@@ -166,3 +166,29 @@ body.jogando #versao { display: none; }
 #mira.tanque.recarregando b { background: #ffaa5a; }
 #telaSom .botoes button:not(.grande) { min-width: calc(var(--u) * 34); }
 #telaSom .volume { justify-content: space-between; width: calc(var(--u) * 46); }
+
+/* ---------------- instalar e atualizar */
+#btAtualizar { position: absolute; top: calc(var(--sa-t) + 2vh); right: calc(var(--sa-r) + 2vw); border: 2px solid #ffd54f; border-radius: 999px;
+  background: rgba(0,0,0,0.35); color: #ffd54f; font-weight: 800; font-size: calc(var(--u) * 1.7); padding: 0.9vh 1.6vw; }
+#btAtualizar:active { transform: translateY(2px); }
+#avisoAtualizar { position: absolute; top: calc(var(--sa-t) + 9vh); right: calc(var(--sa-r) + 2vw); margin: 0; background: rgba(0,0,0,0.6);
+  border-radius: 10px; padding: 0.8vh 1.2vw; font-size: calc(var(--u) * 1.6); font-weight: 700; color: #b9f6ca; max-width: 46vw; text-align: right; }
+#telaInstalar { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; overflow-y: auto; touch-action: pan-y;
+  background: radial-gradient(circle at 50% 20%, #3f7f3a, #12260f 80%); color: #fff;
+  padding: var(--sa-t) var(--sa-r) var(--sa-b) var(--sa-l); }
+.inst { width: min(92vw, 560px); text-align: center; padding: 3vh 0; margin: auto; }
+.inst .icone { width: clamp(84px, 22vmin, 150px); height: clamp(84px, 22vmin, 150px); border-radius: 22%; box-shadow: 0 1.4vmin 0 rgba(0,0,0,0.3); }
+.inst h2 { margin: 2.4vmin 0 0.8vmin; font-size: clamp(30px, 8vmin, 54px); color: #e6fbff; text-shadow: 0 0.07em 0 #0b3a46; }
+.inst .sub { margin: 0 0 3vmin; font-size: clamp(15px, 3.3vmin, 22px); line-height: 1.35; }
+#btInstalar { width: 100%; border: 0; border-radius: 3vmin; background: #ffd54f; color: #1d2b17; font-weight: 900; font-size: clamp(24px, 6.6vmin, 42px);
+  padding: 3vmin 2vmin; box-shadow: 0 1.3vmin 0 #b28704; animation: instPulsa 1.4s ease-in-out infinite; }
+#btInstalar small { display: block; font-weight: 700; font-size: clamp(13px, 2.7vmin, 19px); margin-top: 0.5vmin; }
+#btInstalar:active { transform: translateY(1vmin); box-shadow: 0 0.4vmin 0 #b28704; }
+@keyframes instPulsa { 50% { transform: scale(1.035); } }
+@media (prefers-reduced-motion: reduce) { #btInstalar { animation: none; } }
+#instMsg { margin: 2.2vmin 0 0; font-weight: 800; font-size: clamp(15px, 3.3vmin, 22px); color: #b9f6ca; min-height: 1.3em; }
+#instPassos { margin-top: 2.6vmin; background: rgba(0,0,0,0.32); border-radius: 2.4vmin; padding: 2.2vmin 3vmin; text-align: left; font-size: clamp(15px, 3.1vmin, 21px); line-height: 1.45; }
+#instPassos b { color: #ffd54f; }
+#btSemInstalar { border: 0; background: none; color: #fff; text-decoration: underline; font-weight: 600; font-size: clamp(15px, 3vmin, 20px); margin-top: 2.6vmin; opacity: 0.85; }
+.assinaturaInst { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 3vmin 0 0; font-size: clamp(13px, 2.6vmin, 17px); opacity: 0.9; }
+.assinaturaInst img { width: clamp(28px, 6vmin, 40px); height: clamp(28px, 6vmin, 40px); border-radius: 50%; }

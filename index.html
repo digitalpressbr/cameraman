@@ -10,6 +10,9 @@
 <title>Cameraman: Batalha na Floresta</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="img/icone-192.png">
+<link rel="apple-touch-icon" href="img/icone-192.png">
+<meta name="apple-mobile-web-app-title" content="Cameraman">
+<script>window.__instalar = null; window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__instalar = e; });</script>
 <link rel="stylesheet" href="css/jogo.css">
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
@@ -51,6 +54,8 @@
 
 <!-- telas -->
 <div id="telaInicio" class="tela">
+  <button id="btAtualizar">&#8635; Atualizar</button>
+  <p id="avisoAtualizar" class="oculto"></p>
   <div class="caixaTela">
     <h1>Cameraman<small>Batalha na Floresta</small></h1>
     <div class="botoes">
@@ -135,6 +140,20 @@
     <p id="erroCarregar" class="pequena"></p>
   </div>
   <div class="assinatura"><img src="img/digitalpress.png" alt="Digital Press BR"> Desenvolvido por Digital Press BR</div>
+</div>
+
+<!-- tela de instalar: aparece para quem abre o link no navegador do celular ou tablet (no app instalado, nunca) -->
+<div id="telaInstalar" class="oculto">
+  <div class="inst">
+    <img class="icone" src="img/icone-192.png" alt="">
+    <h2>Cameraman</h2>
+    <p class="sub">Batalha na Floresta. Jogo de ação grátis para celular e tablet.<br>Depois de instalado, abre pelo ícone e funciona até sem internet.</p>
+    <button id="btInstalar">INSTALAR AGORA<small>Toque aqui e depois em Instalar</small></button>
+    <p id="instMsg"></p>
+    <div id="instPassos" class="oculto"></div>
+    <button id="btSemInstalar">Jogar sem instalar</button>
+    <p class="assinaturaInst"><img src="img/digitalpress.png" alt="Digital Press BR"> Desenvolvido por Digital Press BR</p>
+  </div>
 </div>
 
 <div id="versao"></div>
