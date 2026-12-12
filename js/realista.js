@@ -58,7 +58,10 @@ function texLetreiro() {
 // Frente = -z. Medidas em metros; a origem fica no meio da caixa da culatra.
 export function criarAK() {
   const g = new THREE.Group();
-  const aco = mAco(0x343840, 0.3), acoClaro = mAco(0x565c66, 0.36), mad = mMadeira(), baq = mBaquelite(), preto = mBorracha();
+  // aço fosfatado (cinza-escuro fosco, com o brilho só nas quinas gastas) e madeira envernizada
+  const aco = material('akAco', () => new THREE.MeshStandardMaterial({ color: 0x42464d, map: tex.riscos(), metalness: 0.45, roughness: 0.5 }));
+  const acoClaro = material('akAcoClaro', () => new THREE.MeshStandardMaterial({ color: 0x7d848e, map: tex.riscos(), metalness: 0.7, roughness: 0.36 }));
+  const mad = mMadeira(), baq = mBaquelite(), preto = mBorracha();
   // caixa da culatra (com rebites) e tampa abaulada com nervuras
   g.add(malha(perfil([[-0.135, -0.036], [0.15, -0.036], [0.15, 0.018], [0.135, 0.03], [-0.135, 0.03]], 0.034, 0.003), aco));
   const tampa = tubo(0.019, 0.019, 0.245, aco, 0, 0.03, 0.012, 14); tampa.scale.y = 0.72; g.add(tampa);

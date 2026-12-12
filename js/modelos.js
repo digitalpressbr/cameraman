@@ -265,50 +265,92 @@ export function criarTVManRoxo() {
   return g;
 }
 
-// Mãos em primeira pessoa: luva tática cor de areia (bem diferente do aço preto e da madeira da arma),
-// reforço de borracha nos nós dos dedos, tira no pulso, punho branco da camisa e manga do paletó.
+// Braços e mãos em primeira pessoa, de soldado: manga da farda camuflada dobrada, antebraço de gente, relógio,
+// luva tática de meio dedo cor de areia (bem diferente do aço e da madeira da arma) com proteção de borracha nos nós.
 // Cada dedo é uma fileira de falanges que dá a volta na peça por fora, com folga: nunca atravessa a arma.
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const _cima = new THREE.Vector3(0, 1, 0);
-function capEntre(a, b, r, m, seg = 6) {
+function capEntre(a, b, r, m, seg = 8) {
   const dir = new THREE.Vector3().subVectors(b, a);
   const len = Math.max(0.0005, dir.length());
-  const o = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 2, seg), m);
+  const o = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 3, seg), m);
   o.position.copy(a).add(b).multiplyScalar(0.5);
   o.quaternion.setFromUnitVectors(_cima, dir.normalize());
+  return o;
+}
+// tronco de cone entre dois pontos (raio ra em a, rb em b), um pouco achatado como um braço
+function coneEntre(a, b, ra, rb, m, seg = 16, achata = 0.88) {
+  const dir = new THREE.Vector3().subVectors(b, a), len = Math.max(0.0005, dir.length());
+  const o = new THREE.Mesh(new THREE.CylinderGeometry(rb, ra, len, seg, 1), m);
+  o.position.copy(a).add(b).multiplyScalar(0.5);
+  o.quaternion.setFromUnitVectors(_cima, dir.normalize());
+  o.scale.set(1, 1, achata);
   return o;
 }
 let _matMaos = null;
 function matMaos() {
   if (_matMaos) return _matMaos;
+  const farda = tex.farda(); farda.repeat.set(2.2, 3.2);
+  const trama = tex.trama(); trama.repeat.set(5, 5);
+  const fardaDobra = farda.clone(); fardaDobra.repeat.set(2.2, 0.5); fardaDobra.needsUpdate = true;
   _matMaos = {
-    luva: new THREE.MeshStandardMaterial({ color: 0xb39a6c, roughness: 0.95, metalness: 0 }),
-    couro: new THREE.MeshStandardMaterial({ color: 0x77603e, roughness: 0.7, metalness: 0 }),
-    borracha: new THREE.MeshStandardMaterial({ color: 0x1c1d20, roughness: 0.6, metalness: 0.1 }),
-    camisa: new THREE.MeshStandardMaterial({ color: 0xf0f1f3, roughness: 0.9, metalness: 0 }),
-    manga: new THREE.MeshStandardMaterial({ color: 0x9aa2b2, map: tex.tecido(), roughness: 0.95, metalness: 0 }),
+    pele: new THREE.MeshStandardMaterial({ map: tex.pele(), color: 0xf2dccb, roughness: 0.58, metalness: 0 }),
+    unha: new THREE.MeshStandardMaterial({ color: 0xc99a86, roughness: 0.45, metalness: 0 }),
+    luva: new THREE.MeshStandardMaterial({ color: 0xa48a5c, map: trama, roughness: 0.95, metalness: 0 }),
+    couro: new THREE.MeshStandardMaterial({ color: 0x6d5838, roughness: 0.72, metalness: 0 }),
+    borracha: new THREE.MeshStandardMaterial({ color: 0x1c1d20, roughness: 0.55, metalness: 0.1 }),
+    farda: new THREE.MeshStandardMaterial({ map: farda, roughness: 0.96, metalness: 0 }),
+    fardaDobra: new THREE.MeshStandardMaterial({ map: fardaDobra, color: 0xc9c9c9, roughness: 0.96, metalness: 0 }),
+    aco: new THREE.MeshStandardMaterial({ color: 0x8a9098, roughness: 0.3, metalness: 0.9 }),
+    vidro: new THREE.MeshStandardMaterial({ color: 0x0c1418, roughness: 0.08, metalness: 0.6 }),
   };
   return _matMaos;
 }
 // Dedo curvado: falanges ao longo de um arco (centro + raio) no plano dos eixos u e v, do ângulo a0 ao a1.
+// A primeira falange fica dentro da luva; o resto é o dedo de fora, com a unha na ponta.
 function dedoArco(g, M, centro, u, v, raio, a0, a1, r, falanges = 3) {
   const p = t => { const a = a0 + (a1 - a0) * t; return centro.clone().addScaledVector(u, Math.cos(a) * raio).addScaledVector(v, Math.sin(a) * raio); };
   for (let i = 0; i < falanges; i++) {
-    const a = p(i / falanges), b = p((i + 1) / falanges), rr = r * (1 - i * 0.09);
-    g.add(capEntre(a, b, rr, i === 0 ? M.couro : M.luva, 8));
-    if (i > 0) g.add(malha(esf(rr * 1.08, 8), M.luva, a.x, a.y, a.z));          // dobra do dedo
+    const a = p(i / falanges), b = p((i + 1) / falanges), naLuva = i < 1, rr = r * (naLuva ? 1.1 : 1 - i * 0.07);
+    g.add(capEntre(a, b, rr, naLuva ? M.luva : M.pele, 10));
+    if (i === 1) g.add(malha(esf(r * 1.16, 10), M.luva, a.x, a.y, a.z));          // barra da luva de meio dedo
+    else if (i > 1) g.add(malha(esf(rr * 1.07, 10), M.pele, a.x, a.y, a.z));       // dobra do dedo
   }
-  const nó = p(0); g.add(malha(esf(r * 1.2, 8), M.borracha, nó.x, nó.y, nó.z));  // reforço no nó
+  const nó = p(0); g.add(malha(esf(r * 1.28, 10), M.borracha, nó.x, nó.y, nó.z));  // proteção do nó
+  const ponta = p(1), antes = p(1 - 0.5 / falanges), fora = ponta.clone().sub(centro).normalize();
+  const unha = malha(esf(r * 0.55, 8), M.unha, 0, 0, 0); unha.position.copy(ponta).lerp(antes, 0.35).addScaledVector(fora, r * 0.42); unha.scale.set(1, 0.5, 1); g.add(unha);
 }
-// pulso com tira, punho da camisa e manga indo na direção do corpo (some fora da tela)
-function antebraco(g, M, pulso, dir) {
+// dedo reto (indicador ao longo da arma, polegar): pontos em sequência; o primeiro trecho fica dentro da luva
+function dedoReto(g, M, pontos, r) {
+  for (let i = 0; i < pontos.length - 1; i++) {
+    const naLuva = i === 0, rr = r * (naLuva ? 1.1 : 1 - i * 0.06);
+    g.add(capEntre(pontos[i], pontos[i + 1], rr, naLuva ? M.luva : M.pele, 10));
+    if (i === 1) g.add(malha(esf(r * 1.16, 10), M.luva, pontos[i].x, pontos[i].y, pontos[i].z));
+  }
+  g.add(malha(esf(r * 1.25, 10), M.borracha, pontos[0].x, pontos[0].y, pontos[0].z));
+}
+// Do pulso para o corpo: cano da luva com tira, pulso e antebraço de pele, manga da farda dobrada e a manga
+// seguindo até sumir fora da tela. "relogio" põe o relógio no pulso (braço esquerdo).
+function antebraco(g, M, pulso, dir, relogio = false) {
   dir = dir.clone().normalize();
   const em = d => pulso.clone().addScaledVector(dir, d);
-  g.add(capEntre(em(0), em(0.035), 0.037, M.luva, 10));
-  g.add(capEntre(em(0.035), em(0.05), 0.04, M.borracha, 10));                    // tira de velcro
-  g.add(capEntre(em(0.07), em(0.11), 0.046, M.camisa, 12));
-  const manga = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.052, 0.8, 14), M.manga);   // mais grossa perto do cotovelo
-  manga.position.copy(em(0.53)); manga.quaternion.setFromUnitVectors(_cima, dir.clone().negate()); g.add(manga);
+  g.add(capEntre(em(-0.004), em(0.026), 0.0375, M.luva, 12));                       // cano da luva
+  g.add(coneEntre(em(0.012), em(0.027), 0.0395, 0.0395, M.borracha, 14, 0.95));     // tira de velcro
+  g.add(coneEntre(em(0.022), em(0.075), 0.0305, 0.034, M.pele, 16));                // pulso
+  g.add(coneEntre(em(0.075), em(0.15), 0.034, 0.041, M.pele, 16));                  // começo do antebraço
+  if (relogio) {
+    g.add(coneEntre(em(0.05), em(0.068), 0.0335, 0.0345, M.borracha, 16));          // pulseira
+    const lado = new THREE.Vector3().crossVectors(dir, _cima).normalize(), topo = new THREE.Vector3().crossVectors(lado, dir).normalize();
+    const cx = em(0.059).addScaledVector(topo, 0.031);
+    const caixa = malha(cil(0.0165, 0.0165, 0.009, 16), M.aco, cx.x, cx.y, cx.z); caixa.quaternion.setFromUnitVectors(_cima, topo); g.add(caixa);
+    const vd = cx.clone().addScaledVector(topo, 0.0048);
+    const vidro = malha(cil(0.0135, 0.0135, 0.002, 16), M.vidro, vd.x, vd.y, vd.z); vidro.quaternion.setFromUnitVectors(_cima, topo); g.add(vidro);
+  }
+  // manga dobrada duas vezes (rolo grosso) e o resto da manga, mais larga perto do cotovelo
+  g.add(coneEntre(em(0.118), em(0.172), 0.046, 0.05, M.fardaDobra, 18, 0.92));
+  g.add(coneEntre(em(0.127), em(0.161), 0.0495, 0.0525, M.fardaDobra, 18, 0.92));
+  g.add(coneEntre(em(0.165), em(0.4), 0.0475, 0.066, M.farda, 18, 0.92));
+  g.add(coneEntre(em(0.4), em(1.05), 0.066, 0.092, M.farda, 18, 0.92));
 }
 
 // Mãos segurando a AK (filhas da arma: andam junto no recuo, no passo e na mira).
@@ -318,27 +360,24 @@ export function criarMaosAK() {
   //      o indicador fica esticado ao lado da caixa da culatra, o polegar passa por trás
   const d = new THREE.Group(); d.position.set(0, -0.095, 0.062); d.rotation.x = -0.3;
   const X = V(1, 0, 0), Zf = V(0, 0, -1);
-  d.add(malha(caixaRedonda(0.03, 0.1, 0.085, 0.013, 2), M.couro, 0.043, 0.0, 0.012));        // palma, encostada no lado direito
-  d.add(malha(caixaRedonda(0.012, 0.07, 0.06, 0.005, 1), M.borracha, 0.061, 0.004, 0.014));   // proteção das costas da mão
+  d.add(malha(caixaRedonda(0.03, 0.1, 0.085, 0.014, 3), M.luva, 0.043, 0.0, 0.012));          // costas da mão, encostada no lado direito
+  d.add(malha(caixaRedonda(0.012, 0.066, 0.058, 0.005, 2), M.borracha, 0.061, 0.006, 0.012));  // proteção das costas da mão
+  d.add(malha(esf(0.024, 12), M.couro, 0.03, 0.03, 0.04));                                     // base do polegar
   for (let i = 0; i < 3; i++) dedoArco(d, M, V(0, 0.018 - i * 0.026, 0.0), X, Zf, 0.04, -0.15, 3.25, i === 2 ? 0.0105 : 0.012, 4);
-  d.add(capEntre(V(0.036, 0.05, -0.012), V(0.031, 0.062, -0.05), 0.0115, M.luva, 8));          // indicador ao longo da arma
-  d.add(capEntre(V(0.031, 0.062, -0.05), V(0.028, 0.066, -0.082), 0.0105, M.luva, 8));
-  d.add(malha(esf(0.0135, 8), M.borracha, 0.036, 0.05, -0.012));
-  d.add(capEntre(V(0.04, 0.052, 0.045), V(-0.03, 0.058, 0.044), 0.0125, M.luva, 8));           // polegar por trás
-  d.add(capEntre(V(-0.036, 0.058, 0.04), V(-0.04, 0.05, 0.0), 0.0115, M.luva, 8));
+  dedoReto(d, M, [V(0.036, 0.05, -0.012), V(0.032, 0.059, -0.04), V(0.029, 0.064, -0.064), V(0.028, 0.066, -0.084)], 0.0112);   // indicador ao longo da arma
+  dedoReto(d, M, [V(0.04, 0.052, 0.045), V(-0.005, 0.057, 0.045), V(-0.034, 0.058, 0.04), V(-0.04, 0.05, 0.004)], 0.012);         // polegar por trás
   antebraco(d, M, V(0.05, -0.07, 0.055), V(0.5, -0.72, 1));
 
   // ---- mão esquerda no guarda-mão: palma do lado esquerdo (o lado que a câmera vê), dedos passando por baixo
   //      e subindo do lado direito, polegar esticado para a frente
   const e = new THREE.Group(); e.position.set(0, -0.008, -0.34);
   const Y = V(0, 1, 0);
-  const palma = malha(caixaRedonda(0.032, 0.082, 0.112, 0.014, 2), M.luva, -0.045, -0.012, 0.0); palma.rotation.z = 0.3; e.add(palma);
-  const costas = malha(caixaRedonda(0.01, 0.04, 0.07, 0.004, 1), M.borracha, -0.0625, -0.004, -0.006); costas.rotation.z = 0.3; e.add(costas);
+  const palma = malha(caixaRedonda(0.032, 0.084, 0.112, 0.015, 3), M.luva, -0.045, -0.012, 0.0); palma.rotation.z = 0.3; e.add(palma);
+  const costas = malha(caixaRedonda(0.011, 0.05, 0.078, 0.005, 2), M.borracha, -0.0625, -0.004, -0.004); costas.rotation.z = 0.3; e.add(costas);
+  e.add(malha(esf(0.022, 12), M.couro, -0.04, 0.006, 0.042));                                   // base do polegar
   for (let i = 0; i < 4; i++) dedoArco(e, M, V(0, -0.002, 0.037 - i * 0.0245), X, Y, 0.043, -2.7, 0.3, i === 3 ? 0.0105 : 0.012, 4);
-  e.add(capEntre(V(-0.042, 0.016, 0.03), V(-0.038, 0.03, -0.012), 0.0125, M.luva, 8));          // polegar
-  e.add(capEntre(V(-0.038, 0.03, -0.012), V(-0.034, 0.033, -0.045), 0.0115, M.luva, 8));
-  e.add(malha(esf(0.0135, 8), M.borracha, -0.042, 0.016, 0.03));
-  antebraco(e, M, V(-0.05, -0.045, 0.06), V(-0.42, -0.6, 1));
+  dedoReto(e, M, [V(-0.042, 0.016, 0.03), V(-0.039, 0.027, 0.004), V(-0.036, 0.032, -0.024), V(-0.034, 0.033, -0.046)], 0.012);   // polegar
+  antebraco(e, M, V(-0.05, -0.045, 0.06), V(-0.42, -0.6, 1), true);
   return { d, e };
 }
 
@@ -346,11 +385,15 @@ export function criarMaosAK() {
 export function criarPunhoFechado(lado = -1) {
   const M = matMaos();
   const g = new THREE.Group();
-  g.add(malha(caixaRedonda(0.088, 0.078, 0.085, 0.026, 2), M.luva));
-  g.add(malha(caixaRedonda(0.08, 0.03, 0.03, 0.012, 1), M.borracha, 0, 0.026, -0.036));        // reforço dos nós
-  for (let i = 0; i < 4; i++) g.add(capEntre(V(-0.031 + i * 0.0205, 0.012, -0.046), V(-0.031 + i * 0.0205, -0.022, -0.046), 0.0115, M.luva, 8));   // dedos dobrados
-  g.add(capEntre(V(0.046 * -lado, -0.012, 0.02), V(0.036 * -lado, -0.014, -0.04), 0.0135, M.luva, 8));     // polegar por fora
-  antebraco(g, M, V(0, -0.02, 0.05), V(0.35 * lado, -0.45, 1));
+  g.add(malha(caixaRedonda(0.088, 0.078, 0.085, 0.026, 3), M.luva));
+  g.add(malha(caixaRedonda(0.08, 0.03, 0.03, 0.012, 2), M.borracha, 0, 0.026, -0.036));        // proteção dos nós
+  for (let i = 0; i < 4; i++) {                                                                 // dedos dobrados, de fora da luva
+    const x = -0.031 + i * 0.0205;
+    g.add(capEntre(V(x, 0.014, -0.047), V(x, -0.02, -0.047), 0.0112, M.pele, 10));
+    g.add(capEntre(V(x, -0.022, -0.044), V(x, -0.024, -0.02), 0.0105, M.pele, 10));
+  }
+  g.add(capEntre(V(0.046 * -lado, -0.012, 0.02), V(0.036 * -lado, -0.014, -0.04), 0.0135, M.pele, 10));     // polegar por fora
+  antebraco(g, M, V(0, -0.02, 0.05), V(0.35 * lado, -0.45, 1), lado < 0);
   return g;
 }
 

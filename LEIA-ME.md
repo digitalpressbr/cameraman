@@ -1,4 +1,4 @@
-# Batalha na Floresta (versão 0.7.0, 12/12/2026)
+# Batalha na Floresta (versão 0.8.0, 12/12/2026)
 
 O jogo se chamava "Cameraman: Batalha na Floresta" até a versão 0.6.2. A pasta, o repositório e o endereço continuam `cameraman`,
 para não quebrar o aplicativo já instalado nos aparelhos.
@@ -87,6 +87,18 @@ F ou botão direito = golpe, E = tanque, P ou Esc = pausa.
 - **Tanque:** a pé, os robôs tiram energia do jogador; dentro do tanque, tiram resistência do tanque. Tanque com resistência
   zerada desliga, o jogador desce e continua a pé.
 
+## O que mudou na versão 0.8.0
+
+- **Ranking entre os jogadores (online).** O menu mostra sempre os 5 primeiros, com o 1º em destaque, e a posição de quem está jogando. "ver todos" abre a lista inteira (100 melhores). Vale a soma da melhor pontuação de cada fase.
+- **Nome único.** O nome do jogador é conferido no servidor: se já existe outro jogador com aquele nome (sem diferenciar maiúscula nem acento), o jogo pede outro. O nome fica preso ao aparelho que cadastrou (código sorteado guardado no aparelho). Quem apagar os dados do aplicativo perde o direito ao nome: para liberar, apagar a linha na tabela `bf_ranking`.
+- **Sem internet o jogo continua igual.** O nome e os pontos sobem para o ranking quando a internet voltar. Se o nome criado sem internet já era de outro jogador, o jogo pede a troca e mantém o progresso.
+- **Onde fica o ranking:** Supabase (o mesmo projeto dos Jogos da Varanda), tabelas `bf_ranking` e `bf_config`, funções `bf_cadastrar`, `bf_enviar`, `bf_ver` e `bf_temporada`. O jogo usa só a chave pública. O SQL está em `docs/ranking_floresta.sql`.
+- **Mudou a dificuldade, zera o ranking:** subir `TEMPORADA` em `js/config.js` e rodar no banco `update bf_config set temporada = temporada + 1, zerado_em = now() where id = 1; update bf_ranking set pontos = 0, fases = 0, atualizado_em = now();`. Os aparelhos zeram os recordes guardados ao abrir a versão nova.
+- **Braço de soldado.** Manga de farda camuflada dobrada, antebraço e dedos de gente, relógio no pulso e luva tática de meio dedo. A arma aparece maior e mais ao centro-direita.
+- **AK-47.** Aço cinza-escuro fosco no lugar do preto, para os detalhes aparecerem.
+- **Tiro da AK-47 gravado de um AK-47 de verdade** (biblioteca livre, CC0), com o estalo realçado.
+- **Ícone novo do aplicativo**, tirado de dentro do jogo (floresta, robô e a AK na mão).
+
 ## O que mudou na versão 0.7.0
 
 - Nome do jogo: só "Batalha na Floresta".
@@ -169,5 +181,6 @@ F ou botão direito = golpe, E = tanque, P ou Esc = pausa.
 - `js/controles.js`: toque, teclado e mouse
 - `js/som.js`: sons gerados na hora (Web Audio)
 - `js/salvar.js`: progresso guardado no aparelho
+- `js/ranking.js`: conversa com o ranking online (nome único, envio dos pontos, lista)
 - `js/instalar.js`: tela de instalar e atualização automática
 - `sw.js` (gerado por `montar_sw.py`), `manifest.webmanifest`: instalação como aplicativo e uso sem internet

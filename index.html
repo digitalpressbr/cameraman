@@ -61,6 +61,11 @@
 <div id="telaInicio" class="tela">
   <button id="btAtualizar">&#8635; Atualizar</button>
   <p id="avisoAtualizar" class="oculto"></p>
+  <div id="painelRank">
+    <div class="rkTitulo">&#127942; RANKING</div>
+    <div id="rkLista"></div>
+    <button id="btRanking">ver todos</button>
+  </div>
   <div class="caixaTela">
     <h1>Batalha<small>na Floresta</small></h1>
     <div class="botoes">
@@ -122,6 +127,7 @@
     <table id="ptsLinhas"></table>
     <div id="ptsTotal">0 pontos</div>
     <p id="ptsRecorde" class="pequena"></p>
+    <p id="ptsRanking" class="pequena"></p>
     <p class="pequena">Quem termina mais rápido, erra menos tiros e perde menos vidas faz mais pontos.</p>
     <div class="botoes"><button id="btPtsSeguir" class="grande">Escolher a melhoria</button></div>
   </div>
@@ -148,9 +154,18 @@
   <div class="assinatura"><img src="img/digitalpress.png" alt="Digital Press BR"> Desenvolvido por Digital Press BR</div>
 </div>
 
+<div id="telaRanking" class="tela oculto">
+  <div class="caixaTela larga">
+    <h2>&#127942; Ranking</h2>
+    <p id="rkAviso" class="pequena"></p>
+    <div id="rkTodos"></div>
+    <div class="botoes"><button id="btVoltarRanking" class="grande">Voltar</button></div>
+  </div>
+</div>
+
 <div id="telaNome" class="tela oculto">
   <div class="caixaTela">
-    <h2>Quem vai jogar?</h2>
+    <h2 id="tituloNome">Quem vai jogar?</h2>
     <p id="tituloJogadores" class="pequena oculto">Toque no seu nome para continuar de onde parou:</p>
     <div id="listaJogadores"></div>
     <div class="linhaNome">
@@ -158,7 +173,7 @@
       <button id="btEntrarNome">Entrar</button>
     </div>
     <p id="erroNome" class="pequena"></p>
-    <p class="pequena">O jogo fica salvo neste aparelho, no nome de cada jogador.</p>
+    <p id="obsNome" class="pequena">O jogo fica salvo neste aparelho. O nome aparece no ranking e não pode ser igual ao de outro jogador.</p>
     <div class="botoes"><button id="btVoltarNome" class="oculto">Voltar</button></div>
   </div>
 </div>

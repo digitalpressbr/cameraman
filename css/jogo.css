@@ -248,3 +248,27 @@ body.noTanque #btAtirarE { bottom: calc(var(--sa-b) + 46vh); }
 .carta .x.forte { font-size: calc(var(--u) * 1.8); font-weight: 800; opacity: 1; color: #ffe27a; }
 .carta { width: calc(var(--u) * 27); }
 #listaFases button .st { white-space: nowrap; }
+
+/* ---------------- versão 0.8: ranking (painel sempre à vista no menu, 1º lugar em destaque) */
+#painelRank { position: absolute; left: calc(var(--sa-l) + 1.6vw); top: 50%; transform: translateY(-50%); width: calc(var(--u) * 27); max-width: 30vw;
+  background: rgba(8, 14, 10, 0.72); border: 2px solid rgba(255, 213, 79, 0.55); border-radius: 16px; padding: 1.2vh 0.9vw 1vh; text-align: left; }
+.rkTitulo { font-size: calc(var(--u) * 1.9); font-weight: 900; color: #ffd54f; text-align: center; letter-spacing: 0.06em; margin-bottom: 0.8vh; text-shadow: 0 2px 3px #000; }
+.rkLinha { display: flex; align-items: center; gap: 0.5vw; padding: 0.45vh 0.6vw; border-radius: 9px; font-size: calc(var(--u) * 1.55); font-weight: 700; }
+.rkLinha .p { min-width: 2.1em; text-align: center; opacity: 0.85; }
+.rkLinha .n { flex: 1; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rkLinha .v { color: #b5f28a; font-weight: 800; }
+.rkLinha.primeiro { background: linear-gradient(90deg, rgba(255, 196, 40, 0.95), rgba(255, 150, 30, 0.9)); color: #2a1500; font-size: calc(var(--u) * 1.95); font-weight: 900;
+  box-shadow: 0 0 14px rgba(255, 200, 60, 0.55); margin-bottom: 0.5vh; text-shadow: none; }
+.rkLinha.primeiro .v { color: #3a1d00; } .rkLinha.primeiro .p { opacity: 1; }
+.rkLinha.eu { outline: 2px solid #37e8ff; }
+.rkLinha.fora { border-top: 1px dashed rgba(255,255,255,0.3); margin-top: 0.4vh; border-radius: 0 0 9px 9px; }
+.rkVazio { font-size: calc(var(--u) * 1.4); opacity: 0.85; text-align: center; padding: 0.8vh 0.4vw; line-height: 1.3; }
+#btRanking { display: block; margin: 0.8vh auto 0; background: none; border: 0; color: #9fe8ff; font-size: calc(var(--u) * 1.4); font-weight: 700; text-decoration: underline; padding: 0.4vh 1vw; }
+#rkTodos { max-height: 56vh; overflow-y: auto; margin: 1vh auto; width: min(70vw, calc(var(--u) * 60)); touch-action: pan-y; }
+#rkTodos .rkLinha { font-size: calc(var(--u) * 1.9); padding: 0.7vh 1vw; }
+#rkTodos .rkLinha.primeiro { font-size: calc(var(--u) * 2.4); }
+#rkTodos .rkLinha .f { font-size: 0.7em; opacity: 0.75; font-weight: 600; min-width: 5em; text-align: right; }
+#ptsRanking { font-size: calc(var(--u) * 1.8); font-weight: 800; color: #ffd54f; opacity: 1; min-height: 1.2em; }
+#erroNome { color: #ffb0a0; font-weight: 700; opacity: 1; min-height: 1.2em; }
+#ptsRanking:empty { display: none; }
+#ptsRanking:not(:empty) + p { display: none; }      /* com a linha do ranking, a dica geral sai para a tela não passar da altura */

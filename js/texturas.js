@@ -184,6 +184,41 @@ export const tex = {
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) campo[y * n + x] = 0.5 + 0.5 * Math.sin((y / n) * 70 + base[y * n + x] * 16 + Math.sin(x / n * 6.28) * 1.2);
     return pronta(pintar(n, campo, [[82, 42, 18], [124, 68, 30], [158, 96, 46], [184, 124, 66]]));
   }),
+  // farda camuflada (manga do soldado): manchas de mato em quatro tons, com a trama do tecido por cima
+  farda: () => unica('farda', () => {
+    const n = 256, c = tela(n), x = c.getContext('2d'), r = semente(4711);
+    const a = fbm(n, r, [3, 6, 12, 24], [0.45, 0.28, 0.17, 0.1]), b = fbm(n, r, [4, 9, 18, 36], [0.45, 0.28, 0.17, 0.1]), g = fbm(n, r, [32, 64, 128], [0.5, 0.3, 0.2]);
+    const img = x.createImageData(n, n), d = img.data;
+    const tons = [[74, 86, 52], [44, 56, 36], [108, 96, 66], [26, 28, 22]];             // verde-oliva, verde-escuro, cáqui, quase preto
+    for (let i = 0; i < n * n; i++) {
+      let t = tons[0];
+      if (a[i] > 0.56) t = tons[1];
+      if (b[i] > 0.6) t = tons[2];
+      if (a[i] < 0.36 && b[i] < 0.47) t = tons[3];
+      const px = i % n, py = (i / n) | 0, trama = ((px + py) % 4 < 2 ? 1.04 : 0.95) * (px % 2 ? 1.02 : 0.97), k = (0.86 + g[i] * 0.3) * trama;
+      d[i * 4] = t[0] * k; d[i * 4 + 1] = t[1] * k; d[i * 4 + 2] = t[2] * k; d[i * 4 + 3] = 255;
+    }
+    x.putImageData(img, 0, 0);
+    return pronta(c);
+  }),
+  // pele (antebraço e dedos): tom de base com manchas bem suaves
+  pele: () => unica('pele', () => {
+    const n = 128, c = tela(n), x = c.getContext('2d'), r = semente(909), f = fbm(n, r, [4, 8, 16, 32], [0.4, 0.3, 0.2, 0.1]), g = fbm(n, r, [32, 64], [0.6, 0.4]);
+    const img = x.createImageData(n, n), d = img.data;
+    for (let i = 0; i < n * n; i++) {
+      const k = 0.93 + f[i] * 0.14, v = (g[i] - 0.5) * 10;
+      d[i * 4] = Math.min(255, 214 * k + v); d[i * 4 + 1] = Math.min(255, 164 * k + v * 0.8); d[i * 4 + 2] = Math.min(255, 132 * k + v * 0.7); d[i * 4 + 3] = 255;
+    }
+    x.putImageData(img, 0, 0);
+    return pronta(c);
+  }),
+  // trama clara de náilon (luva): a cor vem do material
+  trama: () => unica('trama', () => {
+    const n = 64, c = tela(n), x = c.getContext('2d'), r = semente(313);
+    x.fillStyle = '#d8d8d8'; x.fillRect(0, 0, n, n);
+    for (let i = 0; i < n; i += 2) { x.fillStyle = `rgba(0,0,0,${0.1 + r() * 0.1})`; x.fillRect(i, 0, 1, n); x.fillStyle = `rgba(0,0,0,${0.12 + r() * 0.1})`; x.fillRect(0, i, n, 1); }
+    return pronta(c);
+  }),
   // tecido (manga do paletó)
   tecido: () => unica('tecido', () => {
     const n = 128, c = tela(n), x = c.getContext('2d'), r = semente(88);

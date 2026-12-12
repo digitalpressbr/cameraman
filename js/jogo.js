@@ -1,12 +1,13 @@
 // Batalha na Floresta — laço principal, jogador, tanque, aliado, inimigos, chefe e telas.
 import * as THREE from 'three';
-import { BASE, FASES, MELHORIAS, VERSAO, PONTOS, municaoDaFase, pontosDoTempo, pontosDaPontaria, estrelasDe } from './config.js';
+import { BASE, FASES, MELHORIAS, VERSAO, PONTOS, TEMPORADA, municaoDaFase, pontosDoTempo, pontosDaPontaria, estrelasDe } from './config.js';
 import * as salvar from './salvar.js';
 import * as som from './som.js';
 import { tocar } from './som.js';
 import { entrada, montarControles, lerMovimento, soltarTudo, tocaTela } from './controles.js';
 import { criarMundo } from './mundo.js';
 import * as instalar from './instalar.js';
+import * as rank from './ranking.js';
 import { criarCameraman, armarAliado, criarDrone, criarTVManRoxo, criarMaosAK, criarPunhoFechado, mat, texturaBola } from './modelos.js';
 import { criarTanque, criarAK } from './realista.js';
 import { criarSerra, criarCameramanPrivada, criarDesentupidor } from './modelos2.js';
@@ -19,10 +20,11 @@ document.body.classList.toggle('computador', !movel);
 $('versao').textContent = 'v' + VERSAO;
 
 let dados = salvar.carregar();
+salvar.conferirTemporada(dados, TEMPORADA);
 som.configurar(dados.som);
 
 // ---------------------------------------------------------------- renderização
-dados.graficos = dados.graficos || 'auto'; dados.mira = dados.mira || 1;
+dados.graficos = ['auto', 'alta', 'media', 'baixa'].includes(dados.graficos) ? dados.graficos : 'auto'; dados.mira = dados.mira || 1;
 const canvas = $('tela');
 // nível de gráficos: no "automático" o jogo começa no melhor que o aparelho costuma aguentar e baixa sozinho se travar
 const nivelDe = g => g === 'auto' ? (movel ? 'media' : 'alta') : g;
@@ -108,12 +110,13 @@ function criarAmbiente() {
 
 // arma e mãos em primeira pessoa (cena separada, desenhada por cima)
 const cenaVM = new THREE.Scene();
-const camVM = new THREE.PerspectiveCamera(58, 1, 0.01, 10);
+const camVM = new THREE.PerspectiveCamera(52, 1, 0.01, 10);
 cenaVM.add(new THREE.HemisphereLight(0xeaf4ff, 0x404a3a, 1.25));
 const solVM = new THREE.DirectionalLight(0xffffff, 1.4); solVM.position.set(1, 2, 1); cenaVM.add(solVM);
 const armaVM = new THREE.Group(); cenaVM.add(armaVM);
-const ak = criarAK(); ak.scale.setScalar(0.8); armaVM.add(ak);
+const ak = criarAK(); ak.scale.setScalar(1); armaVM.add(ak);
 const maos = criarMaosAK(); ak.add(maos.d, maos.e);          // mãos presas à arma: andam juntas, sem atravessá-la
+const VM = { x: 0.125, y: -0.15, z: -0.44, rx: 0.02, ry: 0.07, rz: 0.03 };      // onde a arma fica na tela
 const punho = criarPunhoFechado(-1); punho.visible = false; cenaVM.add(punho);   // mão esquerda do golpe
 const luzLado = new THREE.DirectionalLight(0xcfe6ff, 0.7); luzLado.position.set(-2, 0.5, 0.5); cenaVM.add(luzLado);
 // cápsulas que saltam da AK a cada tiro
@@ -354,7 +357,7 @@ function colocarNoCheckpoint() {
 }
 
 // ---------------------------------------------------------------- telas
-const telas = ['telaInicio', 'telaFases', 'telaSom', 'telaPausa', 'telaMelhoria', 'telaProxima', 'telaCarregando', 'telaNome', 'telaSair', 'telaPontos'];
+const telas = ['telaInicio', 'telaFases', 'telaSom', 'telaPausa', 'telaMelhoria', 'telaProxima', 'telaCarregando', 'telaNome', 'telaSair', 'telaPontos', 'telaRanking'];
 function mostrarTela(id) {
   for (const t of telas) $(t).classList.toggle('oculto', t !== id);
   const jogando = id === null;
@@ -379,13 +382,19 @@ function irParaMenu() {
   $('dicaInicio').textContent = movel ? 'Jogue com o aparelho deitado.' : 'No computador: W A S D anda, mouse mira, clique atira, F golpe, E tanque, P pausa.';
   mostrarTela('telaInicio');
   instalar.aoVoltarMenu();
+  desenharRanking(); sincronizarRanking();
 }
 
 // ---------------- jogadores: cada nome tem o seu progresso guardado no aparelho
-function abrirNomes() {
-  estado = 'menu';
+let trocaDeNome = null;                                        // nome que precisa ser trocado (já era de outro jogador no ranking)
+function abrirNomes(trocar = null) {
+  estado = 'menu'; trocaDeNome = trocar;
   const lista = $('listaJogadores'); lista.innerHTML = '';
-  const js = salvar.jogadores(dados);
+  const js = trocar ? [] : salvar.jogadores(dados);
+  $('tituloNome').textContent = trocar ? 'Escolha outro nome' : 'Quem vai jogar?';
+  $('obsNome').textContent = trocar
+    ? `Já existe outro jogador chamado ${trocar} no ranking. Escolha um nome diferente: as suas fases e os seus pontos continuam com você.`
+    : 'O jogo fica salvo neste aparelho. O nome aparece no ranking e não pode ser igual ao de outro jogador.';
   $('tituloJogadores').classList.toggle('oculto', !js.length);
   for (const j of js) {
     const b = document.createElement('button'), n = document.createElement('b'), d = document.createElement('span');
@@ -396,15 +405,125 @@ function abrirNomes() {
   }
   $('campoNome').value = ''; $('erroNome').textContent = '';
   $('btVoltarNome').classList.toggle('oculto', !dados.atual);
+  $('btVoltarNome').textContent = trocar ? 'Agora não' : 'Voltar';
   mostrarTela('telaNome');
 }
-$('btEntrarNome').onclick = () => {
-  if (!salvar.entrar(dados, $('campoNome').value)) { $('erroNome').textContent = 'Escreva um nome para jogar.'; return; }
+let conferindoNome = false;
+$('btEntrarNome').onclick = async () => {
+  if (conferindoNome) return;
+  const nome = salvar.limparNome($('campoNome').value), erro = $('erroNome');
+  if (!nome) { erro.textContent = 'Escreva um nome para jogar.'; return; }
+  const jaTem = salvar.existente(dados, nome);
+  if (jaTem && !trocaDeNome) { tocar.clique(); $('campoNome').blur(); salvar.entrar(dados, jaTem); irParaMenu(); return; }   // jogador deste aparelho
+  if (jaTem) { erro.textContent = `Já existe um jogador chamado ${jaTem} neste aparelho. Escolha outro nome.`; return; }
+  // nome novo: confere no ranking se já tem dono (não pode haver dois jogadores com o mesmo nome)
+  conferindoNome = true; erro.textContent = 'Conferindo o nome...'; $('btEntrarNome').disabled = true;
+  const r = await rank.cadastrar(nome, dados.base.dono);
+  conferindoNome = false; $('btEntrarNome').disabled = false;
+  if (r === 'existe') { erro.textContent = `Já existe um jogador chamado ${nome}. Escolha outro nome.`; tocar.semMunicao(); return; }
+  if (r === 'invalido') { erro.textContent = 'Esse nome não deu certo. Escolha outro.'; return; }
+  if (trocaDeNome) {
+    if (r !== 'ok') { erro.textContent = 'Sem internet agora. Tente trocar o nome quando a internet voltar.'; return; }
+    salvar.renomear(dados, trocaDeNome, nome); dados.rank = 'ok'; dados.enviado = 0;
+  } else {
+    salvar.entrar(dados, nome); dados.rank = r === 'ok' ? 'ok' : 'pendente';       // sem internet: cadastra no ranking depois
+  }
+  salvar.gravar(dados); trocaDeNome = null;
   tocar.clique(); $('campoNome').blur(); irParaMenu();
+  if (r !== 'ok') avisoMenu('Sem internet: o nome entra no ranking quando a internet voltar.');
 };
 $('campoNome').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('btEntrarNome').click(); } });
+
+// ---------------- ranking online: o painel do menu mostra os primeiros e a posição do jogador; o 1º fica em destaque
+let rankOcupado = false, rankBuscadoEm = 0, rankPosicao = 0, rankAvisado = false;
+function avisoMenu(txt) { const a = $('avisoAtualizar'); a.textContent = txt; a.classList.remove('oculto'); agendarReal(() => a.classList.add('oculto'), 6000); }
+function agendarReal(fn, ms) { setTimeout(fn, ms); }
+function linhaRanking(l, classe, comFases) {
+  const d = document.createElement('div'); d.className = 'rkLinha ' + classe;
+  const p = document.createElement('span'), n = document.createElement('span'), v = document.createElement('span');
+  p.className = 'p'; n.className = 'n'; v.className = 'v';
+  p.textContent = l.pos === 1 ? '\u{1F451}' : l.pos + 'º'; n.textContent = l.nome; v.textContent = milhar(l.pontos);
+  d.append(p, n);
+  if (comFases) { const f = document.createElement('span'); f.className = 'f'; f.textContent = l.fases + (l.fases === 1 ? ' fase' : ' fases'); d.append(f); }
+  d.append(v);
+  return d;
+}
+function listaDoRanking() {
+  // junta a lista que veio do servidor com os pontos do jogador atual (que podem ainda não ter subido)
+  const eu = dados.atual, meus = salvar.totalPontos(dados);
+  if (!dados.base.rankCache.quando) return [];                      // a lista do servidor nunca chegou: não inventa posição
+  let lista = (dados.base.rankCache.lista || []).map(l => ({ ...l }));
+  if (eu && meus > 0 && dados.rank !== 'ocupado') {
+    const i = lista.findIndex(l => l.nome.toLowerCase() === eu.toLowerCase());
+    if (i >= 0) lista[i].pontos = Math.max(lista[i].pontos, meus);
+    else if (lista.length < 100 || meus > lista[lista.length - 1].pontos) lista.push({ nome: eu, pontos: meus, fases: Object.keys(dados.recordes || {}).length });
+    lista.sort((a, b) => b.pontos - a.pontos);
+  }
+  lista.forEach((l, i) => { l.pos = i + 1; l.eu = !!eu && l.nome.toLowerCase() === eu.toLowerCase(); });
+  return lista;
+}
+function desenharRanking() {
+  const lista = listaDoRanking(), box = $('rkLista'); box.innerHTML = '';
+  if (!lista.length) {
+    const v = document.createElement('div'); v.className = 'rkVazio';
+    v.textContent = dados.base.rankCache.quando ? 'Ninguém pontuou ainda. Vença uma fase e seja o primeiro!' : 'O ranking aparece quando o aparelho estiver com internet.';
+    box.appendChild(v);
+  }
+  for (const l of lista.slice(0, 5)) box.appendChild(linhaRanking(l, (l.pos === 1 ? 'primeiro ' : '') + (l.eu ? 'eu' : '')));
+  const eu = lista.find(l => l.eu);
+  if (eu && eu.pos > 5) box.appendChild(linhaRanking(eu, 'eu fora'));
+  $('btRanking').classList.toggle('oculto', lista.length <= 5);
+  rankPosicao = eu ? eu.pos : 0;
+  const todos = $('rkTodos');
+  if (!$('telaRanking').classList.contains('oculto')) { todos.innerHTML = ''; for (const l of lista) todos.appendChild(linhaRanking(l, (l.pos === 1 ? 'primeiro ' : '') + (l.eu ? 'eu' : ''), true)); }
+  return lista;
+}
+// Conversa com o servidor: cadastra o nome (se ainda não subiu), manda os pontos novos e busca a lista.
+// Nunca trava o jogo; a lista é buscada no máximo uma vez por minuto.
+let sincronizando = false;
+async function sincronizarRanking(forcar = false) {
+  if (sincronizando || !dados.atual || !navigator.onLine) return;
+  sincronizando = true;
+  try {
+    const nome = dados.atual, dono = dados.base.dono;
+    if (dados.rank !== 'ok') {
+      const r = await rank.cadastrar(nome, dono);
+      if (dados.atual !== nome) return;
+      if (r === 'ok') { dados.rank = 'ok'; salvar.gravar(dados); }
+      else if (r === 'existe') { dados.rank = 'ocupado'; salvar.gravar(dados); }
+    }
+    if (dados.rank === 'ocupado') {
+      if (estado === 'menu' && !rankAvisado && !$('telaInicio').classList.contains('oculto')) { rankAvisado = true; abrirNomes(nome); }
+    } else if (dados.rank === 'ok') {
+      const total = salvar.totalPontos(dados);
+      if (total > (dados.enviado || 0)) {
+        const pos = await rank.enviar(nome, dono, total, Object.keys(dados.recordes || {}).length, TEMPORADA);
+        if (dados.atual !== nome) return;
+        if (pos > 0) { dados.enviado = total; salvar.gravar(dados); forcar = true; }
+        else if (pos === -1) { dados.rank = 'ocupado'; salvar.gravar(dados); }
+      }
+    }
+    if (forcar || Date.now() - rankBuscadoEm > 60000) {
+      const lista = await rank.ver();
+      if (lista) { rankBuscadoEm = Date.now(); dados.base.rankCache = { lista, quando: Date.now() }; salvar.gravar(dados); }
+    }
+    desenharRanking(); textoRankingNaTelaDePontos();
+  } finally { sincronizando = false; }
+}
+function textoRankingNaTelaDePontos() {
+  const el = $('ptsRanking'); if (!el || $('telaPontos').classList.contains('oculto')) return;
+  if (!navigator.onLine) { el.textContent = 'Sem internet: os pontos sobem para o ranking quando ela voltar.'; return; }
+  const lista = listaDoRanking(), eu = lista.find(l => l.eu);
+  if (!eu) { el.textContent = dados.rank === 'ocupado' ? 'Para entrar no ranking, troque o seu nome no menu.' : ''; return; }
+  const acima = lista[eu.pos - 2];
+  el.textContent = eu.pos === 1 ? '\u{1F451} Você está em 1º lugar no ranking!'
+    : `Ranking: ${eu.pos}º lugar, com ${milhar(eu.pontos)} pontos. Faltam ${milhar(acima.pontos - eu.pontos + 10)} para passar ${acima.nome}.`;
+}
+$('btRanking').onclick = () => { tocar.clique(); mostrarTela('telaRanking'); $('rkAviso').textContent = navigator.onLine ? 'Soma da melhor pontuação de cada fase.' : 'Sem internet: esta é a última lista que chegou.'; desenharRanking(); sincronizarRanking(); };
+$('btVoltarRanking').onclick = () => { tocar.clique(); mostrarTela('telaInicio'); };
+window.addEventListener('online', () => sincronizarRanking(true));
 $('btTrocarJogador').onclick = () => { tocar.clique(); abrirNomes(); };
-$('btVoltarNome').onclick = () => { tocar.clique(); irParaMenu(); };
+$('btVoltarNome').onclick = () => { tocar.clique(); trocaDeNome = null; irParaMenu(); };
 
 // ---------------- partida em andamento: guardada a cada checkpoint, ao pausar e ao sair
 function salvarPartida() {
@@ -1423,8 +1542,8 @@ function atualizarVM(dt) {
     const k = jog.golpeAnim > 0 ? 1 - jog.golpeAnim / 0.3 : 0;
     const desvia = jog.golpeAnim > 0 ? Math.min(1, Math.sin(k * Math.PI) * 1.6) : 0;
     const soco = jog.golpeAnim > 0 ? Math.sin(Math.min(1, k * 1.25) * Math.PI) : 0;
-    ak.position.set(0.155 + bobX + desvia * 0.14, -0.185 + bob - desvia * 0.18, -0.4 + jog.recuo * 0.03);
-    ak.rotation.set(jog.recuo * 0.06 - desvia * 0.35, 0.14 + desvia * 0.25, 0.03 - desvia * 0.45 - jog.rolo * 1.5);
+    ak.position.set(VM.x + bobX + desvia * 0.14, VM.y + bob - desvia * 0.18, VM.z + jog.recuo * 0.03);
+    ak.rotation.set(VM.rx + jog.recuo * 0.06 - desvia * 0.35, VM.ry + desvia * 0.25, VM.rz - desvia * 0.45 - jog.rolo * 1.5);
     maos.e.visible = desvia < 0.35;
     punho.visible = !maos.e.visible;
     punho.position.set(-0.2 + soco * 0.14, -0.26 + soco * 0.12, -0.3 - soco * 0.3);
@@ -1525,6 +1644,8 @@ function abrirPontos() {
   if (novo) tocar.recorde(); else tocar.pegar();
   estado = 'tela';
   mostrarTela('telaPontos');
+  $('ptsRanking').textContent = navigator.onLine ? '' : 'Sem internet: os pontos sobem para o ranking quando ela voltar.';
+  textoRankingNaTelaDePontos(); sincronizarRanking(true);
 }
 $('btPtsSeguir').onclick = () => { tocar.clique(); abrirMelhoria(); };
 function abrirMelhoria() {
@@ -1666,7 +1787,7 @@ window.__cm = {
   get estado() { return estado; }, jog, entrada,
   get tanque() { return tanque; }, get aliado() { return aliado; }, get chefe() { return chefe; },
   get drones() { return drones; }, get mundo() { return mundo; }, get dados() { return dados; },
-  get placar() { return placar; }, get tirosInimigos() { return tirosInimigos; }, get mun() { return MUN; }, get fase() { return fase; }, contaDaFase, causarDano,
+  get placar() { return placar; }, VM, camVM, ak, cenaVM, sincronizarRanking, desenharRanking, listaDoRanking, get tirosInimigos() { return tirosInimigos; }, get mun() { return MUN; }, get fase() { return fase; }, contaDaFase, causarDano,
   comecarFase, pausar, retomar, danoJogador, renderer, camera, cena, sol, aplicarNivel,
   // teste automático: anda o jogo "seg" segundos de uma vez, sem depender da tela estar visível
   avancar(seg, passo = 1 / 60) {

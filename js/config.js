@@ -3,7 +3,7 @@
 // "implementada: false" = fase planejada, ainda em construção.
 // "referencia" = imagem de consulta em Jogos\cameraman-referencias (fora do jogo; ver docs/referencias-visuais.md).
 
-export const VERSAO = '0.7.0';
+export const VERSAO = '0.8.0';
 
 export const BASE = {
   energiaJogador: 100,
@@ -54,6 +54,8 @@ export function municaoDaFase(n) {
 }
 
 // Pontuação: robôs derrubados, chefe, vidas que sobraram, pontaria e tempo (quanto mais rápido, mais pontos).
+// Temporada do ranking online: sobe quando a dificuldade muda (zera o ranking e os recordes guardados nos aparelhos).
+export const TEMPORADA = 1;
 export const PONTOS = {
   robo: 100, roboGolpe: 150, roboAliado: 40,   // robô derrubado com tiro / com o golpe de perto / pelo aliado
   chefe: 1000, chefePorFase: 250,

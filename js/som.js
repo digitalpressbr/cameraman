@@ -114,9 +114,9 @@ const longe = (d = 0) => 1 / (1 + d / 14);
 const var_ = () => 0.93 + Math.random() * 0.14;
 
 export const tocar = {
-  // AK-47: estalo seco + corpo + batida + eco curto
+  // AK-47: gravação de um AK-47 de verdade (três tiros avulsos) + batida grave + ferrolho + eco curto
   ak() {
-    if (amostra('tiro' + (1 + (Math.random() * 3 | 0)), { vol: 0.85, taxa: 0.92 + Math.random() * 0.14, ecoQtd: 0.3 })) {
+    if (amostra('tiro' + (1 + (Math.random() * 3 | 0)), { vol: 0.9, taxa: 0.96 + Math.random() * 0.08, ecoQtd: 0.3 })) {
       tom({ f1: 200, f2: 70, dur: 0.08, vol: 0.28, tipo: 'triangle', dist: true });          // soco grave por baixo do estampido
       tom({ f1: 2100, f2: 1500, dur: 0.02, vol: 0.05, tipo: 'square', inicio: 0.05 });        // ferrolho
       ruido({ dur: 0.03, f: 2600, q: 3, vol: 0.06, inicio: 0.07 });                           // cápsula saindo
