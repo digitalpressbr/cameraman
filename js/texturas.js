@@ -315,4 +315,8 @@ tex.cascaPinho = () => unica('cascaPinho', () => foto('casca_pinho.jpg', pronta(
 tex.chapa = () => unica('chapa', () => foto('chapa.jpg', pronta(corLisa('#3a3a36'))));
 tex.pedraRelevo = () => unica('pedraRelevo', () => { const t = carregador.load('img/tex/pedra_relevo.jpg'); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; });
 // céu de foto (360 graus); devolve a textura por aviso, quando terminar de carregar
-tex.ceuFoto = (pronto) => carregador.load('img/tex/ceu.jpg', t => { t.colorSpace = THREE.SRGBColorSpace; pronto(t); }, undefined, () => {});
+let _ceuFoto = null;                                     // uma textura só, reaproveitada em todas as fases
+tex.ceuFoto = (pronto) => {
+  if (_ceuFoto) { Promise.resolve().then(() => pronto(_ceuFoto)); return; }
+  carregador.load('img/tex/ceu.jpg', t => { t.colorSpace = THREE.SRGBColorSpace; _ceuFoto = _ceuFoto || t; pronto(_ceuFoto); }, undefined, () => {});
+};

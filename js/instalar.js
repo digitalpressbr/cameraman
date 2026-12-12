@@ -76,10 +76,10 @@ function telaInstalar(movel) {
       ev.prompt();
       const r = await ev.userChoice;
       window.__instalar = null;
-      msg.textContent = r && r.outcome === 'accepted' ? 'Pronto! O ícone "Cameraman" vai aparecer na tela do aparelho.' : 'Instalação cancelada. Toque de novo quando quiser.';
+      msg.textContent = r && r.outcome === 'accepted' ? 'Pronto! O ícone "Batalha na Floresta" vai aparecer na tela do aparelho.' : 'Instalação cancelada. Toque de novo quando quiser.';
     } catch (e) { mostrarPassos(); }
   });
-  addEventListener('appinstalled', () => { msg.textContent = 'Instalado! Feche esta página e abra pelo ícone "Cameraman".'; passos.classList.add('oculto'); });
+  addEventListener('appinstalled', () => { msg.textContent = 'Instalado! Feche esta página e abra pelo ícone "Batalha na Floresta".'; passos.classList.add('oculto'); });
   $('btSemInstalar').addEventListener('click', () => {
     try { localStorage.setItem(CHAVE_PULAR, '1'); } catch (e) {}
     tela.classList.add('oculto');

@@ -1,4 +1,7 @@
-# Cameraman: Batalha na Floresta (versão 0.6.2, 12/12/2026)
+# Batalha na Floresta (versão 0.7.0, 12/12/2026)
+
+O jogo se chamava "Cameraman: Batalha na Floresta" até a versão 0.6.2. A pasta, o repositório e o endereço continuam `cameraman`,
+para não quebrar o aplicativo já instalado nos aparelhos.
 
 Jogo de ação em primeira pessoa para navegador de celular e tablet, deitado.
 Feito com Three.js (cópia local na pasta `vendor`, nada vem da internet durante a partida).
@@ -16,7 +19,7 @@ Desenvolvido por Digital Press BR.
 | Fase | Chefe | Situação |
 |---|---|---|
 | 1 | TV Man Roxo Menor | **Pronta e jogável** |
-| 2 | Cameraman na Privada | Planejada (em construção) |
+| 2 | Cameraman na Privada | **Pronta e jogável** (trilho abandonado, robôs-serra) |
 | 3 | Caixa de Som Gigante | Planejada |
 | 4 | TV Man de Cabeça Destacável | Planejada |
 | 5 | TV Man Espadachim | Planejada |
@@ -27,7 +30,8 @@ Desenvolvido por Digital Press BR.
 | 10 | Titã Speakerman | Planejada (mensagem final já configurada) |
 
 A configuração das dez fases está em `js/config.js` (campo `implementada`).
-Ao vencer a fase 1 e escolher a melhoria, o jogo avisa que a fase 2 está em construção.
+Ao vencer a fase 2 e escolher a melhoria, o jogo avisa que a fase 3 está em construção e oferece repetir a fase.
+Cada fase tem o seu desenho de caminhos em `js/mundo.js` (`DESENHOS`), a sua luz, o seu robô pequeno e o seu chefe.
 
 ## Como abrir
 
@@ -55,21 +59,45 @@ F ou botão direito = golpe, E = tanque, P ou Esc = pausa.
 
 ## Regras escolhidas (detalhes que a especificação deixou em aberto)
 
-- **Reaparecer (perdeu uma vida):** energia cheia; munição fica a que tinha, com mínimo de 40 da AK e 4 do canhão;
+- **Reaparecer (perdeu uma vida):** energia cheia; munição fica a que tinha, com um mínimo que depende da fase
+  (fase 1: 40 da AK e 4 do canhão; fase 2: 36 e 3; vai caindo até 24 e 2 na fase 10);
   o tanque volta consertado ao lado do checkpoint; o chefe mantém a energia que já perdeu; inimigos pequenos em volta somem;
   3 segundos sem levar dano.
 - **Perdeu as quatro vidas:** só a fase atual recomeça do zero, com quatro vidas.
 - **Checkpoints:** postes com luz no caminho (ficam verdes); na luta do chefe, o checkpoint passa a ser a entrada da arena.
-- **Munição:** caixa amarela = +30 da AK; caixa laranja = +4 balas do canhão. Basta passar por cima. Caixa pega não volta mais
-  naquela tentativa da fase (só quando a fase recomeça).
-  Robô pequeno derrotado às vezes deixa uma caixinha de +15. Sem munição, o GOLPE sempre funciona.
+- **Munição:** fica mais escassa a cada fase (tabela `municaoDaFase` em `js/config.js`). Fase 1: começa com 60 da AK e 6 do canhão,
+  caixa amarela +30, caixa laranja +3, robô derrubado deixa +15 em 55% das vezes. Fase 2: 55 e 6, caixa +26 e +3, +13 em 48%.
+  Fase 10: 35 e 4, caixa +15 e +2, +8 em 24%. Basta passar por cima. Caixa pega some e não volta naquela tentativa.
+  A caixa só aparece quando dá para pegar: com aquela munição no máximo (240 da AK, 20 do canhão), ela fica escondida.
+  O painel no alto, à direita, mostra sempre a munição da AK-47 e do canhão; a arma em uso fica destacada e pisca vermelho quando zera.
+  Sem munição, o GOLPE sempre funciona. No chefe da fase 2, se a AK estiver com menos de 20 tiros quando ele desce para esfriar,
+  cai um caixotinho ao lado dele.
+- **Pontos:** robô derrubado a tiro = 100; com o golpe = 150; derrubado pelo aliado = 40. No fim da fase somam: chefe (1.000 + 250 por
+  fase), 300 por vida que sobrou, pontaria (até 1.000, conforme a porcentagem de tiros que acertaram) e tempo (até 3.000; zera quando
+  passa do tempo-alvo da fase, 7 min na fase 1 e 8 min na fase 2). O relógio só anda com o jogo rodando e para quando o chefe cai.
+  Cada fase guarda o recorde do jogador (pontos e estrelas, de 1 a 3). Repetir a fase só troca o recorde se a pontuação for maior.
+  O total de pontos do jogador é a soma dos recordes. "Nova partida" apaga também os recordes.
 - **Aliado:** anda pelo mesmo caminho que o jogador fez (nunca atravessa árvore caída), não colide com ninguém,
   não morre. No chefe, os tiros dele param de tirar energia quando o chefe chega a 30%: o final é sempre do jogador.
 - **Árvore da bifurcação:** a cada tentativa, o jogo sorteia UM dos dois caminhos para a árvore cair; o outro fica sempre livre
   (inclusive para o tanque).
-- **Melhorias:** uma por fase vencida. Jogar a mesma fase de novo deixa trocar a escolha daquela fase (não acumula duas vezes).
+- **Melhorias:** uma por fase vencida: +50 de energia máxima, +5 de dano por tiro da AK (com uma, o robô pequeno cai com 2 tiros
+  em vez de 3) ou +100 de resistência do tanque. A carta mostra o antes e o depois, e o painel da fase mostra as que estão valendo.
+  Jogar a mesma fase de novo deixa trocar a escolha daquela fase (não acumula duas vezes).
 - **Tanque:** a pé, os robôs tiram energia do jogador; dentro do tanque, tiram resistência do tanque. Tanque com resistência
   zerada desliga, o jogador desce e continua a pé.
+
+## O que mudou na versão 0.7.0
+
+- Nome do jogo: só "Batalha na Floresta".
+- Pontuação, relógio, estrelas e recorde por fase; tela de resultado antes da melhoria; botão para repetir a fase.
+- Painel de munição sempre à vista; munição mais escassa a cada fase; caixa só aparece quando dá para pegar.
+- Melhorias mais fortes e com o efeito escrito na carta.
+- Fase 2 pronta: fim de tarde, picada estreita, pátio com o tanque, trilho de trem abandonado com vagão, estação, bifurcação
+  (picada à esquerda ou trilho à direita; a árvore cai num dos dois), riacho com pontilhão de madeira e arena com pedras de abrigo.
+  Robô pequeno novo, o robô-serra: rodeia de longe, o olho pisca e ele passa voando reto. Chefe: Cameraman na Privada, que voa
+  rápido, avisa com a lente piscando, lança dois desentupidores com espinhos (param nas pedras) e, depois de duas rajadas, desce
+  para esfriar os jatos e leva dano maior. Com metade da energia fica mais rápido e passa a três rajadas.
 
 ## O que mudou na versão 0.6.2
 
@@ -135,6 +163,7 @@ F ou botão direito = golpe, E = tanque, P ou Esc = pausa.
 - `js/jogo.js`: laço do jogo, jogador, tanque, aliado, inimigos, chefe, HUD e telas
 - `js/mundo.js`: floresta, caminhos, colisão, árvores que pegam fogo, caixas
 - `js/modelos.js`: robôs, aliado e mãos (formas geométricas próprias)
+- `js/modelos2.js`: robô-serra, Cameraman na Privada e desentupidor (fase 2)
 - `js/realista.js`: tanque e AK-47
 - `js/texturas.js`: texturas feitas na hora (capim, terra, casca, folhas, camuflagem, aço, madeira)
 - `js/controles.js`: toque, teclado e mouse

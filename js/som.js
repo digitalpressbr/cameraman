@@ -228,6 +228,35 @@ export const tocar = {
     ruido({ dur: 0.55, f: 500, f2: 2600, q: 0.8, vol: 0.32 });
     tom({ f1: 300, f2: 950, dur: 0.45, vol: 0.12, tipo: 'sawtooth' });
   },
+  // serra do robô-serra acelerando para o rasante
+  serra(d = 0) {
+    const v = longe(d);
+    tom({ f1: 520, f2: 1500, dur: 0.55, vol: 0.1 * v, tipo: 'sawtooth' });
+    ruido({ dur: 0.55, f: 2200, f2: 5200, q: 3, vol: 0.16 * v });
+  },
+  // chefe lançando o desentupidor: sopro curto e um "ploc" de borracha
+  lancar(d = 0) {
+    const v = longe(d);
+    ruido({ dur: 0.28, f: 700, f2: 2400, q: 1.1, vol: 0.3 * v });
+    tom({ f1: 420, f2: 180, dur: 0.12, vol: 0.2 * v, tipo: 'triangle', dist: true });
+  },
+  // desentupidor batendo no chão ou na pedra
+  ploc(d = 0) {
+    const v = longe(d);
+    tom({ f1: 330, f2: 120, dur: 0.1, vol: 0.3 * v, tipo: 'sine', dist: true });
+    ruido({ dur: 0.06, f: 1300, q: 1.5, vol: 0.2 * v });
+  },
+  // descarga: o chefe abre a caixa da privada para pegar mais desentupidores
+  descarga() {
+    ruido({ dur: 1.1, f: 2600, f2: 500, q: 0.7, vol: 0.3 });
+    tom({ f1: 520, f2: 240, dur: 0.9, vol: 0.08, tipo: 'sine', inicio: 0.1 });
+    ruido({ dur: 0.5, f: 900, f2: 350, q: 1.2, vol: 0.16, inicio: 0.9 });
+  },
+  // pontos somando na tela de resultado
+  ponto(i = 0) { tom({ f1: 700 + i * 90, f2: 760 + i * 90, dur: 0.09, vol: 0.14, tipo: 'triangle' }); },
+  recorde() {
+    [660, 880, 1100, 1320].forEach((f, i) => tom({ f1: f, f2: f, dur: 0.16, vol: 0.16, tipo: 'triangle', inicio: i * 0.11 }));
+  },
   // bola de fogo descendo: assobio que cai e ronco que cresce até o impacto
   bolaFogo(dur = 2.2) {
     if (!ctx) return;

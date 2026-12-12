@@ -3,22 +3,18 @@
 // "implementada: false" = fase planejada, ainda em construção.
 // "referencia" = imagem de consulta em Jogos\cameraman-referencias (fora do jogo; ver docs/referencias-visuais.md).
 
-export const VERSAO = '0.6.2';
+export const VERSAO = '0.7.0';
 
 export const BASE = {
   energiaJogador: 100,
-  energiaPorMelhoria: 25,
+  energiaPorMelhoria: 50,        // cada melhoria vale metade a mais: 100 -> 150 -> 200
   danoAK: 10,
-  danoAKPorMelhoria: 2,          // +20% por melhoria
+  danoAKPorMelhoria: 5,          // 10 -> 15 -> 20 (o robô pequeno cai com 2 tiros em vez de 3)
   resistenciaTanque: 200,
-  resistenciaPorMelhoria: 50,
+  resistenciaPorMelhoria: 100,   // 200 -> 300 -> 400
   vidasPorFase: 4,
-  municaoInicialAK: 60,
   municaoMaximaAK: 240,
-  municaoMinimaAoReaparecer: 40,
-  balasCanhaoIniciais: 6,
   balasCanhaoMaximas: 20,
-  balasMinimasAoReaparecer: 4,
   cadenciaAK: 0.11,              // segundos entre tiros
   danoGolpe: 30,
   alcanceGolpe: 2.8,
@@ -37,27 +33,68 @@ export const BASE = {
 
 // Regra de reaparecer (igual em todas as fases):
 // - energia do jogador volta cheia;
-// - munição: fica a que tinha, com mínimo garantido (40 da AK e 4 do canhão); caixa já pega não volta;
+// - munição: fica a que tinha, com um mínimo garantido que diminui a cada fase (ver municaoDaFase); caixa já pega não volta;
 // - tanque: volta consertado ao lado do checkpoint (desativado ou não);
 // - chefe: mantém a energia que tinha (o dano feito fica);
 // - perdeu as quatro vidas: a fase atual recomeça do zero, com quatro vidas.
+
+// Munição: fica mais escassa a cada fase (menos tiros no começo, caixas menores, robôs deixam cair menos).
+export function municaoDaFase(n) {
+  const k = Math.max(0, Math.min(9, n - 1));
+  return {
+    ak: [60, 55, 50, 48, 45, 42, 40, 38, 36, 35][k],                 // tiros da AK no começo da fase
+    caixaAK: [30, 26, 24, 22, 20, 19, 18, 17, 16, 15][k],            // tiros em cada caixa amarela
+    minimoAK: [40, 36, 34, 32, 30, 28, 26, 25, 24, 24][k],           // mínimo garantido ao reaparecer
+    balas: [6, 6, 5, 5, 5, 4, 4, 4, 4, 4][k],                        // balas de canhão no começo
+    caixaCanhao: [3, 3, 3, 3, 2, 2, 2, 2, 2, 2][k],                  // balas em cada caixa laranja
+    minimoBalas: [4, 3, 3, 3, 3, 2, 2, 2, 2, 2][k],
+    chanceDrop: [0.55, 0.48, 0.44, 0.4, 0.37, 0.34, 0.31, 0.28, 0.26, 0.24][k],   // chance do robô derrubado deixar um caixotinho
+    drop: [15, 13, 12, 12, 11, 10, 10, 9, 9, 8][k],
+  };
+}
+
+// Pontuação: robôs derrubados, chefe, vidas que sobraram, pontaria e tempo (quanto mais rápido, mais pontos).
+export const PONTOS = {
+  robo: 100, roboGolpe: 150, roboAliado: 40,   // robô derrubado com tiro / com o golpe de perto / pelo aliado
+  chefe: 1000, chefePorFase: 250,
+  vida: 300,                     // por vida que sobrou no fim
+  pontariaMax: 1000,             // 100% dos tiros no alvo
+  tempoMax: 3000,                // bônus de tempo: vai caindo até zerar no "tempoAlvo" da fase
+};
+export function pontosDoTempo(seg, alvo) { return Math.max(0, Math.round(PONTOS.tempoMax * (1 - seg / alvo) / 10) * 10); }
+export function pontosDaPontaria(tiros, acertos) { return tiros > 0 ? Math.round(PONTOS.pontariaMax * Math.min(1, acertos / tiros) / 10) * 10 : 0; }
+export function estrelasDe(fase, pontos) { const e = fase.estrelas || [3500, 5000]; return pontos >= e[1] ? 3 : pontos >= e[0] ? 2 : 1; }
 
 export const FASES = [
   {
     numero: 1, referencia: 'fase-01-tv-man-roxo.jpg', implementada: true,
     chefe: 'TV Man Roxo Menor',
     resumo: 'Voa baixo, se aproxima e ataca com duas lâminas.',
+    lugar: 'Trilha da clareira',
     cenario: { ceu: 0x8fc4ee, nevoa: 0xa9c9a0, chao: 0x5d7a3a, caminho: 0x967854, ceuFoto: { horizonte: 0xc7cad4 } },
     inimigos: { energia: 30, velocidade: 4.2, dano: 8, maxSimultaneos: 4 },
+    chefeTipo: 'tvRoxo',
     chefeDados: { energia: 420, dano: 15, velocidadeInvestida: 17 },
+    tempoAlvo: 420, estrelas: [3500, 5000],
     tutorial: true,
   },
   {
-    numero: 2, referencia: null, implementada: false,
+    numero: 2, referencia: null, implementada: true,
     chefe: 'Cameraman na Privada',
     resumo: 'Cabeça de câmera numa privada voadora; rápido, lança dois desentupidores com espinhos.',
-    cenario: { ceu: 0xa6c4de, nevoa: 0xa3bf9a, chao: 0x587436, caminho: 0x86694a },
-    inimigos: { energia: 32, velocidade: 4.5, dano: 9, maxSimultaneos: 4 },
+    lugar: 'Trilho abandonado',
+    // fim de tarde: luz dourada, mata mais fechada e seca, trilha estreita, trilho de trem e riacho
+    cenario: {
+      ceu: 0xe9b27c, nevoa: 0xd9b48a, chao: 0x587436, caminho: 0x86694a,
+      ceuFoto: { horizonte: 0xd9b996, tom: 0xffd2a4 },
+      luz: { sol: 0xffc680, forca: 2.9, hemiCeu: 0xffdcb4, hemiChao: 0x4a4630, hemiForca: 0.95, giro: 2.2, exposicao: 1.08, nevoaPerto: 24, nevoaLonge: 92 },
+      mata: { pinho: 0.3, tom: [1.06, 0.86, 0.62], capim: [1.0, 0.86, 0.6] },
+      tomChao: 0xe6c79a,
+    },
+    inimigos: { tipo: 'serra', energia: 28, velocidade: 5.2, dano: 9, maxSimultaneos: 4 },
+    chefeTipo: 'privada',
+    chefeDados: { energia: 760, dano: 16, velocidadeTiro: 17 },
+    tempoAlvo: 480, estrelas: [3800, 5400],
   },
   {
     numero: 3, referencia: 'fase-03-caixa-de-som-gigante.png', implementada: false,
@@ -119,7 +156,7 @@ export const FASES = [
 ];
 
 export const MELHORIAS = [
-  { id: 'energia', titulo: 'Mais energia', texto: '+25 de energia máxima', icone: '❤️' },
-  { id: 'dano', titulo: 'AK-47 mais forte', texto: '+20% de dano por tiro', icone: '💥' },
-  { id: 'tanque', titulo: 'Tanque mais resistente', texto: '+50 de resistência máxima', icone: '🛡️' },
+  { id: 'energia', titulo: 'Mais energia', texto: '+50 de energia máxima', icone: '❤️' },
+  { id: 'dano', titulo: 'AK-47 mais forte', texto: '+5 de dano por tiro', icone: '💥' },
+  { id: 'tanque', titulo: 'Tanque mais resistente', texto: '+100 de resistência', icone: '🛡️' },
 ];

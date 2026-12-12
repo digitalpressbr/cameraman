@@ -8,6 +8,7 @@ function perfilNovo() {
     melhorias: {},             // { "1": "energia", "2": "dano", ... } uma escolha por fase vencida
     jaJogou: false,
     partida: null,             // partida em andamento: fase, checkpoint, vidas, munição, caixas já pegas...
+    recordes: {},              // { "1": { pontos, tempo, estrelas } } melhor pontuação de cada fase
   };
 }
 function basePadrao() {
@@ -40,10 +41,12 @@ export function carregar() {
       }
     }
   } catch (e) { base = basePadrao(); }
+  for (const n in base.perfis) base.perfis[n] = Object.assign(perfilNovo(), base.perfis[n]);      // perfil antigo ganha os campos novos
+  if (base.herdado) base.herdado = Object.assign(perfilNovo(), base.herdado);
   const vazio = perfilNovo();
   const d = { base };
   const campoPerfil = c => Object.defineProperty(d, c, { get: () => (base.perfis[base.atual] || vazio)[c], set: v => { if (base.perfis[base.atual]) base.perfis[base.atual][c] = v; }, enumerable: true });
-  ['desbloqueada', 'melhorias', 'jaJogou', 'partida'].forEach(campoPerfil);
+  ['desbloqueada', 'melhorias', 'jaJogou', 'partida', 'recordes'].forEach(campoPerfil);
   const campoBase = c => Object.defineProperty(d, c, { get: () => base[c], set: v => { base[c] = v; }, enumerable: true });
   ['som', 'graficos', 'mira', 'tiroAuto', 'atual'].forEach(campoBase);
   return d;
@@ -59,7 +62,7 @@ export function limparNome(txt) { return String(txt || '').replace(/\s+/g, ' ').
 export function jogadores(d) {
   return Object.keys(d.base.perfis).map(nome => {
     const p = d.base.perfis[nome];
-    return { nome, fase: p.partida ? p.partida.fase : Math.min(p.desbloqueada, 10), emAndamento: !!p.partida, melhorias: Object.keys(p.melhorias).length };
+    return { nome, fase: p.partida ? p.partida.fase : Math.min(p.desbloqueada, 10), emAndamento: !!p.partida, melhorias: Object.keys(p.melhorias).length, pontos: somaRecordes(p.recordes) };
   });
 }
 
@@ -92,3 +95,7 @@ export function contarMelhorias(d) {
   for (const k in m) { if (c[m[k]] !== undefined) c[m[k]]++; }
   return c;
 }
+
+// soma da melhor pontuação de cada fase
+export function somaRecordes(r) { let t = 0; for (const k in r || {}) t += (r[k] && r[k].pontos) || 0; return t; }
+export function totalPontos(d) { return somaRecordes(d.recordes); }
