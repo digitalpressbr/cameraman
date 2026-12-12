@@ -98,7 +98,7 @@ function criarAmbiente() {
     chao2.rotation.x = -Math.PI / 2; chao2.position.y = -2; c2.add(chao2);
     const tex = pm.fromScene(c2, 0.03).texture;
     cena.environment = tex; cenaVM.environment = tex;
-    cena.environmentIntensity = 0.6; cenaVM.environmentIntensity = 0.9;
+    cena.environmentIntensity = 0.6; cenaVM.environmentIntensity = 1.3;
     chao2.geometry.dispose(); pm.dispose();
   } catch (e) { /* aparelho sem suporte: segue sem reflexo */ }
 }
@@ -109,7 +109,7 @@ const camVM = new THREE.PerspectiveCamera(58, 1, 0.01, 10);
 cenaVM.add(new THREE.HemisphereLight(0xeaf4ff, 0x404a3a, 1.25));
 const solVM = new THREE.DirectionalLight(0xffffff, 1.4); solVM.position.set(1, 2, 1); cenaVM.add(solVM);
 const armaVM = new THREE.Group(); cenaVM.add(armaVM);
-const ak = criarAK(); ak.scale.setScalar(0.68); armaVM.add(ak);
+const ak = criarAK(); ak.scale.setScalar(0.8); armaVM.add(ak);
 const maos = criarMaosAK(); ak.add(maos.d, maos.e);          // mãos presas à arma: andam juntas, sem atravessá-la
 const punho = criarPunhoFechado(-1); punho.visible = false; cenaVM.add(punho);   // mão esquerda do golpe
 const luzLado = new THREE.DirectionalLight(0xcfe6ff, 0.7); luzLado.position.set(-2, 0.5, 0.5); cenaVM.add(luzLado);
@@ -484,7 +484,7 @@ function atualizarBotoesSom() {
   $('volSom').value = Math.round(dados.som.volume * 100);
   $('volMira').value = Math.round(dados.mira * 100);
   $('btGraficos').textContent = NOMES_GRAF[dados.graficos];
-  $('btTiroAuto').textContent = dados.tiroAuto ? 'Tiro automático: ligado' : 'Tiro automático: desligado';
+  $('btTiroAuto').textContent = dados.tiroAuto ? 'Tiro automático: ligado (AK e canhão)' : 'Tiro automático: desligado';
 }
 function trocarSom() {
   dados.som.ligado = !dados.som.ligado; som.configurar(dados.som); salvar.gravar(dados); atualizarBotoesSom();
@@ -683,7 +683,7 @@ function danoTanque(v) {
   }
 }
 function atirarCanhao() {
-  jog.balas--; tanque.espera = BASE.intervaloCanhao; jog.recuo = 1.6; jog.tremor = 0.25;
+  jog.balas--; tanque.espera = BASE.intervaloCanhao; jog.recuo = 1.6; jog.tremor = 0.5;
   tocar.canhao();
   direcaoOlhar(dirTiro, jog.yaw, jog.pitch + 0.02);
   const m = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), mat(0xffd27a, { brilho: true }));
@@ -741,7 +741,8 @@ function destruirDrone(d, comPremio) {
 }
 function criarDrop(x, z) {
   const p = { x, z }; mundo.limitar(p, 0.5);
-  const g = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.3, 0.3), mat(0xffd23f, { emissivo: 0x553d00 }));
+  const g = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.32, 0.34), new THREE.MeshLambertMaterial({ map: tex.caixote('AK', '#e9c22e') }));   // caixotinho que o robô deixa cair
+  g.castShadow = true;
   g.position.set(p.x, 0.4, p.z); cena.add(g);
   drops.push({ g, vida: 25 });
 }
@@ -1088,7 +1089,7 @@ function atualizarJogador(dt) {
     jog.passo += andou * 3.4;
     if (Math.floor(jog.passo / Math.PI) !== passoAntes) tocar.passo(passoAntes);
     // tiro (com o tiro automático ligado, atira sozinho quando a mira está em cima de um robô)
-    const auto = dados.tiroAuto && toque && jog.municao > 0 && jog.esperaTiro <= 0 && !!raio(camera.position, direcaoOlhar(dirTiro, jog.yaw, jog.pitch), 45);
+    const auto = dados.tiroAuto && jog.municao > 0 && jog.esperaTiro <= 0 && !!raio(camera.position, direcaoOlhar(dirTiro, jog.yaw, jog.pitch), 45);
     if ((entrada.atirando || auto) && jog.esperaTiro <= 0) {
       if (jog.municao > 0) atirarAK();
       else if (jog.esperaClique <= 0) {
@@ -1131,7 +1132,9 @@ function atualizarJogador(dt) {
     jog.andado += andou;
     jog.pos.set(t.pos.x, 0, t.pos.z);
     t.torre = jog.yaw - t.rumo;
-    if (entrada.atirando && t.espera <= 0) {
+    // com o tiro automático ligado, o canhão dispara sozinho quando a mira está em cima de um robô
+    const autoCanhao = dados.tiroAuto && jog.balas > 0 && t.espera <= 0 && !!raio(camera.position, direcaoOlhar(dirTiro, jog.yaw, jog.pitch), 60);
+    if ((entrada.atirando || autoCanhao) && t.espera <= 0) {
       if (jog.balas > 0) atirarCanhao();
       else if (jog.esperaClique <= 0) { jog.esperaClique = 0.8; tocar.semMunicao(); dica('Sem balas de canhão! Pegue caixas laranja ou saia do tanque.', 3); }
     }
@@ -1203,8 +1206,8 @@ function atualizarVM(dt) {
     const k = jog.golpeAnim > 0 ? 1 - jog.golpeAnim / 0.3 : 0;
     const desvia = jog.golpeAnim > 0 ? Math.min(1, Math.sin(k * Math.PI) * 1.6) : 0;
     const soco = jog.golpeAnim > 0 ? Math.sin(Math.min(1, k * 1.25) * Math.PI) : 0;
-    ak.position.set(0.17 + bobX + desvia * 0.14, -0.175 + bob - desvia * 0.18, -0.44 + jog.recuo * 0.03);
-    ak.rotation.set(jog.recuo * 0.06 - desvia * 0.35, 0.1 + desvia * 0.25, -desvia * 0.45 - jog.rolo * 1.5);
+    ak.position.set(0.155 + bobX + desvia * 0.14, -0.185 + bob - desvia * 0.18, -0.4 + jog.recuo * 0.03);
+    ak.rotation.set(jog.recuo * 0.06 - desvia * 0.35, 0.14 + desvia * 0.25, 0.03 - desvia * 0.45 - jog.rolo * 1.5);
     maos.e.visible = desvia < 0.35;
     punho.visible = !maos.e.visible;
     punho.position.set(-0.2 + soco * 0.14, -0.26 + soco * 0.12, -0.3 - soco * 0.3);

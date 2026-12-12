@@ -285,7 +285,7 @@ export function criarMundo(cena, fase, qualidade) {
     return im;
   }
   // a cor de cada árvore só clareia ou escurece um pouco a textura (umas mais secas, outras mais novas)
-  const tom = p => cor.setRGB(0.78 + p.cor * 0.3, 0.82 + ((p.cor * 7) % 1) * 0.26, 0.74 + ((p.cor * 3) % 1) * 0.2);
+  const tom = p => cor.setRGB(0.7 + p.cor * 0.26, 0.66 + ((p.cor * 7) % 1) * 0.2, 0.6 + ((p.cor * 3) % 1) * 0.2);
   const FAIXA = 45;
   const faixas = new Map();
   for (const p of pontos) { const k = Math.floor((30 - p.z) / FAIXA); if (!faixas.has(k)) faixas.set(k, []); faixas.get(k).push(p); }
@@ -319,7 +319,7 @@ export function criarMundo(cena, fase, qualidade) {
     }
     const FG = 60, fg = new Map();
     for (const p of capim) { const k = Math.floor((30 - p.z) / FG); if (!fg.has(k)) fg.set(k, []); fg.get(k).push(p); }
-    for (const lista of fg.values()) instanciar(gCapim, mCapim, lista, p => cor.setRGB(0.7 + p.cor * 0.3, 0.72 + p.cor * 0.28, 0.6 + p.cor * 0.25));
+    for (const lista of fg.values()) instanciar(gCapim, mCapim, lista, p => cor.setRGB(0.78 + p.cor * 0.3, 0.68 + p.cor * 0.24, 0.5 + p.cor * 0.22));
     instanciar(gMoita, mMoita, moitas, tom, { sombra: true });
     const paleta = [0xf2d23c, 0xe77aa6, 0xf4f1e6, 0xb48be6];
     instanciar(new THREE.SphereGeometry(0.06, 6, 5), new THREE.MeshLambertMaterial({ color: 0xffffff }), flores, p => cor.set(paleta[(p.cor * 4) | 0]));

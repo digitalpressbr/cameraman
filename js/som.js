@@ -145,11 +145,19 @@ export const tocar = {
   },
   // canhão do tanque: sopro forte, estalo, estrondo com harmônicos e eco longo
   canhao() {
-    if (amostra('canhao', { vol: 1, taxa: 0.86, ecoQtd: 0.7 })) {
-      amostra('canhao2', { vol: 0.55, taxa: 0.7, ecoQtd: 0.5 });
-      tom({ f1: 170, f2: 45, dur: 0.65, vol: 0.5, tipo: 'sawtooth', dist: true });             // peso do estrondo
+    if (amostra('canhao', { vol: 1, taxa: 0.8, ecoQtd: 0.9 })) {
+      // estampido do canhão: vários estrondos somados, estalo seco, sopro e um eco comprido
+      amostra('canhao2', { vol: 0.9, taxa: 0.6, ecoQtd: 0.7 });
+      amostra('explosao', { vol: 1, taxa: 0.78, ecoQtd: 0.8, inicio: 0.015 });
+      amostra('estouro', { vol: 1, taxa: 0.52 });
+      amostra('estouro', { vol: 0.6, taxa: 0.34, inicio: 0.05, ecoQtd: 0.8 });
+      ruido({ dur: 0.1, f: 2400, vol: 0.9, tipo: 'highpass', q: 0.5 });
+      ruido({ dur: 1.0, f: 3200, f2: 200, q: 0.5, vol: 1, tipo: 'lowpass', ecoQtd: 1 });
+      tom({ f1: 200, f2: 36, dur: 1.0, vol: 0.9, tipo: 'sawtooth', dist: true });
+      tom({ f1: 110, f2: 30, dur: 1.3, vol: 0.7, tipo: 'triangle', dist: true });
+      ruido({ dur: 2.2, f: 480, q: 0.4, vol: 0.32, ecoQtd: 1, inicio: 0.18 });                // trovão rolando ao longe
       tom({ f1: 900, f2: 860, dur: 0.35, vol: 0.05, tipo: 'sine', inicio: 0.05 });            // metal da torre
-      tocar.recarga(0.7);
+      tocar.recarga(0.75);
       return;
     }
     ruido({ dur: 0.09, f: 1800, vol: 0.7, tipo: 'highpass', q: 0.5 });
