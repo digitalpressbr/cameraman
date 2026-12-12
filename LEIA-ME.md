@@ -1,0 +1,80 @@
+# Cameraman: Batalha na Floresta (versão 0.1.0, 12/12/2026)
+
+Jogo de ação em primeira pessoa para navegador de celular e tablet, deitado.
+Feito com Three.js (cópia local na pasta `vendor`, nada vem da internet durante a partida).
+Desenvolvido por Digital Press BR.
+
+## Documentos e referências
+
+- `docs/comando-do-jogo.md`: a especificação completa recebida em 12/12/2026.
+- `docs/referencias-visuais.md`: o complemento com as referências, o resultado dos downloads e o que cada imagem mudou.
+- Imagens de consulta: `C:\Users\ro_ag\Jogos\cameraman-referencias\` (fora da pasta do jogo, nunca publicadas).
+
+## Situação das fases
+
+| Fase | Chefe | Situação |
+|---|---|---|
+| 1 | TV Man Roxo Menor | **Pronta e jogável** |
+| 2 | Cameraman na Privada | Planejada (em construção) |
+| 3 | Caixa de Som Gigante | Planejada |
+| 4 | TV Man de Cabeça Destacável | Planejada |
+| 5 | TV Man Espadachim | Planejada |
+| 6 | Gigante das Lanternas | Planejada |
+| 7 | TV Man Transformador | Planejada |
+| 8 | Titã Cameraman | Planejada |
+| 9 | TV Man Comandante | Planejada |
+| 10 | Titã Speakerman | Planejada (mensagem final já configurada) |
+
+A configuração das dez fases está em `js/config.js` (campo `implementada`).
+Ao vencer a fase 1 e escolher a melhoria, o jogo avisa que a fase 2 está em construção.
+
+## Como abrir
+
+O jogo precisa ser aberto por um endereço `http://` ou `https://` (não abre com dois cliques no arquivo,
+porque o navegador bloqueia módulos em `file://`).
+
+**No computador (teste):** na pasta do jogo, rode `python -m http.server 8731` e abra `http://127.0.0.1:8731/`.
+
+**No celular ou tablet:** o jogo precisa estar publicado num endereço `https://`
+(por exemplo, dentro do site dos Jogos da Varanda no GitHub Pages). Depois:
+1. abrir o endereço no Chrome (Android) ou Safari (iPhone/iPad);
+2. menu do navegador › "Adicionar à tela inicial" (abre em tela cheia e funciona sem internet depois da primeira vez);
+3. deitar o aparelho e tocar em Jogar.
+
+## Controles
+
+Toque: lado esquerdo = joystick (aparece onde o dedo encostar); lado direito = arrastar para olhar e mirar;
+ATIRAR (segurar = rajada; arrastar o dedo em cima dele também mira); GOLPE (bate de perto, não gasta munição);
+ENTRAR/SAIR aparece perto do tanque; II = pausa.
+
+Computador: W A S D anda, clique na tela e mouse mira, botão esquerdo ou Espaço atira,
+F ou botão direito = golpe, E = tanque, P ou Esc = pausa.
+
+## Regras escolhidas (detalhes que a especificação deixou em aberto)
+
+- **Reaparecer (perdeu uma vida):** energia cheia; munição fica a que tinha, com mínimo de 40 da AK e 4 do canhão;
+  o tanque volta consertado ao lado do checkpoint; o chefe mantém a energia que já perdeu; inimigos pequenos em volta somem;
+  3 segundos sem levar dano.
+- **Perdeu as quatro vidas:** só a fase atual recomeça do zero, com quatro vidas.
+- **Checkpoints:** postes com luz no caminho (ficam verdes); na luta do chefe, o checkpoint passa a ser a entrada da arena.
+- **Munição:** caixa amarela = +30 da AK; caixa laranja = +4 balas do canhão. Basta passar por cima. Cada caixa volta 30 s depois.
+  Robô pequeno derrotado às vezes deixa uma caixinha de +15. Sem munição, o GOLPE sempre funciona.
+- **Aliado:** anda pelo mesmo caminho que o jogador fez (nunca atravessa árvore caída), não colide com ninguém,
+  não morre. No chefe, os tiros dele param de tirar energia quando o chefe chega a 30%: o final é sempre do jogador.
+- **Árvore da bifurcação:** a cada tentativa, o jogo sorteia UM dos dois caminhos para a árvore cair; o outro fica sempre livre
+  (inclusive para o tanque).
+- **Melhorias:** uma por fase vencida. Jogar a mesma fase de novo deixa trocar a escolha daquela fase (não acumula duas vezes).
+- **Tanque:** a pé, os robôs tiram energia do jogador; dentro do tanque, tiram resistência do tanque. Tanque com resistência
+  zerada desliga, o jogador desce e continua a pé.
+
+## Arquivos
+
+- `index.html`, `css/jogo.css`: telas e controles
+- `js/config.js`: números do jogo e as dez fases
+- `js/jogo.js`: laço do jogo, jogador, tanque, aliado, inimigos, chefe, HUD e telas
+- `js/mundo.js`: floresta, caminhos, colisão, árvores que pegam fogo, caixas
+- `js/modelos.js`: robôs, tanque, armas (formas geométricas próprias)
+- `js/controles.js`: toque, teclado e mouse
+- `js/som.js`: sons gerados na hora (Web Audio)
+- `js/salvar.js`: progresso guardado no aparelho
+- `sw.js`, `manifest.webmanifest`: instalação na tela inicial e uso sem internet

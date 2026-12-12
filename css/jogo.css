@@ -1,0 +1,161 @@
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body {
+  margin: 0; height: 100%; overflow: hidden; background: #10180f; color: #fff;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  overscroll-behavior: none; position: fixed; inset: 0;
+}
+canvas#tela { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+.oculto { display: none !important; }
+button { font: inherit; color: inherit; cursor: pointer; touch-action: none; }
+
+:root {
+  --sa-t: env(safe-area-inset-top, 0px); --sa-b: env(safe-area-inset-bottom, 0px);
+  --sa-l: env(safe-area-inset-left, 0px); --sa-r: env(safe-area-inset-right, 0px);
+  --u: min(1vw, 1.8vh);            /* unidade que acompanha o tamanho do aparelho deitado */
+}
+
+/* ---------------- HUD */
+#hud { position: fixed; inset: 0; pointer-events: none; }
+#painelEsq {
+  position: absolute; top: calc(var(--sa-t) + 1.2vh); left: calc(var(--sa-l) + 1.5vw);
+  background: rgba(10, 16, 12, 0.55); border-radius: 12px; padding: 0.8vh 1vw; min-width: calc(var(--u) * 24);
+}
+#hudFase { font-weight: 800; font-size: calc(var(--u) * 1.8); letter-spacing: 0.08em; color: #bff7ff; }
+#hudVidas { font-size: calc(var(--u) * 2.2); line-height: 1.1; margin: 2px 0 4px; }
+#hudVidas .vida { display: inline-block; width: 1.15em; height: 1.15em; margin-right: 3px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #9ff7ff, #1fb4d6 55%, #0b4a5e); box-shadow: 0 0 6px #37e8ff; }
+#hudVidas .vida.perdida { background: #2b3336; box-shadow: none; opacity: 0.6; }
+.linhaBarra { display: flex; align-items: center; gap: 6px; margin-top: 3px; }
+.rot { font-size: calc(var(--u) * 1.15); font-weight: 700; width: 5.6em; color: #d8e6d2; }
+.num { font-size: calc(var(--u) * 1.3); font-weight: 700; min-width: 2.6em; text-align: right; }
+.barra { flex: 1; height: calc(var(--u) * 1.5); background: rgba(0,0,0,0.5); border-radius: 99px; overflow: hidden; border: 1px solid rgba(255,255,255,0.25); }
+.barra i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #39d353, #a6ff6b); border-radius: 99px; transition: width 0.15s; }
+.barra.tanque i { background: linear-gradient(90deg, #c9a43a, #ffe27a); }
+.barra.chefe i { background: linear-gradient(90deg, #8a3cff, #e2a3ff); }
+.desativado .barra i { background: #666; }
+#linhaTanque.desativado .rot::after { content: " (desligado)"; color: #ff9a6a; }
+
+#chefe { position: absolute; top: calc(var(--sa-t) + 1.2vh); left: 50%; transform: translateX(-50%); width: 38vw; text-align: center; }
+#nomeChefe { font-weight: 800; font-size: calc(var(--u) * 1.7); text-shadow: 0 2px 4px #000; margin-bottom: 3px; color: #f0d6ff; }
+#barraChefe { height: calc(var(--u) * 1.9); }
+
+#dica {
+  position: absolute; top: calc(var(--sa-t) + 9vh); left: 50%; transform: translateX(-50%); max-width: 56vw;
+  background: rgba(8, 20, 30, 0.78); border: 2px solid #37e8ff; border-radius: 14px; padding: 0.9vh 1.4vw;
+  font-size: calc(var(--u) * 1.8); font-weight: 700; text-align: center; line-height: 1.25;
+}
+#aviso {
+  position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%); text-align: center;
+  font-size: calc(var(--u) * 4); font-weight: 900; text-shadow: 0 3px 8px #000, 0 0 20px rgba(0,0,0,0.6); white-space: pre-line;
+}
+#aviso.pequeno { font-size: calc(var(--u) * 2.2); top: 30%; }
+#municao {
+  position: absolute; right: calc(var(--sa-r) + 2vw); bottom: calc(var(--sa-b) + 2vh + var(--u) * 21);
+  text-align: right; font-size: calc(var(--u) * 1.9); font-weight: 800; text-shadow: 0 2px 4px #000;
+}
+#municao b { font-size: 0.7em; color: #ffd23f; margin-right: 4px; }
+#munCanhao b { color: #ff9a5a; }
+#munCanhao { font-size: 0.85em; opacity: 0.85; }
+#municao .ativo { opacity: 1; font-size: 1.15em; }
+#municao .zerado span { color: #ff6a5a; }
+
+#mira { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; transform: translate(-50%, -50%); }
+#mira i { position: absolute; background: #fff; box-shadow: 0 0 2px #000; }
+#mira i:nth-child(1) { left: 16px; top: 0; width: 2px; height: 10px; }
+#mira i:nth-child(2) { left: 16px; bottom: 0; width: 2px; height: 10px; }
+#mira i:nth-child(3) { top: 16px; left: 0; width: 10px; height: 2px; }
+#mira i:nth-child(4) { top: 16px; right: 0; width: 10px; height: 2px; }
+#mira b { position: absolute; left: 15px; top: 15px; width: 4px; height: 4px; border-radius: 50%; background: #ff4d4d; }
+#mira.acerto i { background: #ff4d4d; }
+#mira.tanque { width: 70px; height: 70px; border: 2px solid rgba(255,255,255,0.8); border-radius: 50%; }
+#mira.tanque i { display: none; }
+#mira.tanque b { left: 31px; top: 31px; }
+
+#molduraTanque { position: absolute; inset: 0;
+  background: radial-gradient(ellipse 75% 70% at 50% 45%, transparent 62%, rgba(20,26,14,0.85) 75%, rgba(12,16,8,0.97) 88%); }
+#danoTela { position: absolute; inset: 0; opacity: 0; transition: opacity 0.25s;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(255,110,30,0.65) 100%); }
+#ofuscar { position: absolute; inset: 0; opacity: 0; background: radial-gradient(circle at 50% 40%, rgba(255,250,220,0.55), rgba(255,250,220,0.25) 60%, transparent 90%); }
+
+/* ---------------- controles */
+#controles { position: fixed; inset: 0; }
+#zonaJoy { position: absolute; left: 0; top: 18vh; bottom: 0; width: 42vw; }
+#zonaOlhar { position: absolute; right: 0; top: 0; bottom: 0; left: 42vw; }
+body.computador #zonaOlhar { left: 0; }
+body.computador #zonaJoy, body.computador .bt:not(#btPausa) { display: none; }
+#base { position: absolute; width: 120px; height: 120px; border-radius: 50%; pointer-events: none; opacity: 0;
+  background: radial-gradient(circle, rgba(255,255,255,0.08), rgba(255,255,255,0.16)); border: 3px solid rgba(255,255,255,0.45); }
+#base.visivel { opacity: 1; }
+#pino { position: absolute; left: 50%; top: 50%; width: 46%; height: 46%; border-radius: 50%; transform: translate(-50%, -50%);
+  background: radial-gradient(circle at 35% 30%, #fff, #9fd8e8); box-shadow: 0 2px 8px rgba(0,0,0,0.5); }
+/* dica de onde fica o joystick antes do primeiro toque */
+#zonaJoy::after { content: ""; position: absolute; left: calc(var(--sa-l) + 6vw); bottom: calc(var(--sa-b) + 7vh);
+  width: calc(var(--u) * 15); height: calc(var(--u) * 15); border-radius: 50%; border: 3px dashed rgba(255,255,255,0.3); pointer-events: none; }
+#controles.joyUsado #zonaJoy::after { display: none; }
+
+.bt { position: absolute; border-radius: 50%; border: 3px solid rgba(255,255,255,0.6); background: rgba(20,30,40,0.45);
+  font-weight: 900; letter-spacing: 0.03em; display: flex; align-items: center; justify-content: center; text-shadow: 0 1px 3px #000; }
+.bt.apertado { transform: scale(0.93); filter: brightness(1.4); }
+#btAtirar { right: calc(var(--sa-r) + 3vw); bottom: calc(var(--sa-b) + 4vh); width: calc(var(--u) * 17); height: calc(var(--u) * 17);
+  background: radial-gradient(circle at 40% 35%, rgba(255,110,90,0.9), rgba(190,30,30,0.85)); font-size: calc(var(--u) * 2.1); }
+#btGolpe { right: calc(var(--sa-r) + 3vw + var(--u) * 19); bottom: calc(var(--sa-b) + 3vh); width: calc(var(--u) * 11); height: calc(var(--u) * 11);
+  background: radial-gradient(circle at 40% 35%, rgba(130,200,255,0.85), rgba(30,90,170,0.85)); font-size: calc(var(--u) * 1.6); }
+#btGolpe.pulsar { animation: pulsar 0.8s infinite; }
+@keyframes pulsar { 50% { box-shadow: 0 0 0 8px rgba(130,200,255,0.5); } }
+#btTanque { right: calc(var(--sa-r) + 4vw + var(--u) * 4); bottom: calc(var(--sa-b) + 4vh + var(--u) * 19); width: auto; min-width: calc(var(--u) * 14);
+  height: calc(var(--u) * 7); border-radius: 99px; padding: 0 1.2em; font-size: calc(var(--u) * 1.8);
+  background: linear-gradient(180deg, rgba(240,210,90,0.95), rgba(170,130,30,0.95)); color: #1d1a08; text-shadow: none; animation: pulsar 1s infinite; }
+#btPausa { top: calc(var(--sa-t) + 1.5vh); right: calc(var(--sa-r) + 1.5vw); width: calc(var(--u) * 7); height: calc(var(--u) * 7);
+  border-radius: 14px; font-size: calc(var(--u) * 2.2); }
+body.noTanque #btGolpe { display: none; }
+
+/* ---------------- telas */
+.tela { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column;
+  background: radial-gradient(ellipse at 50% 30%, rgba(40,70,40,0.82), rgba(8,14,8,0.92)); padding: var(--sa-t) var(--sa-r) var(--sa-b) var(--sa-l); }
+#telaInicio, #telaCarregando { background: radial-gradient(ellipse at 50% 20%, rgba(60,110,60,0.55), rgba(8,14,8,0.9)); }
+.caixaTela { text-align: center; max-width: 92vw; max-height: 84vh; overflow-y: auto; padding: 1vh 2vw; touch-action: pan-y; }
+.caixaTela.larga { width: 90vw; }
+h1 { font-size: calc(var(--u) * 6.2); margin: 0 0 2vh; line-height: 1; color: #e6fbff; text-shadow: 0 4px 0 #0b3a46, 0 8px 20px #000; letter-spacing: 0.02em; }
+h1 small { display: block; font-size: 0.5em; color: #b5f28a; margin-top: 0.4em; text-shadow: 0 3px 0 #1d3a10; }
+h2 { font-size: calc(var(--u) * 3.6); margin: 0 0 2vh; text-shadow: 0 3px 6px #000; }
+.botoes { display: flex; flex-direction: column; gap: 1.4vh; align-items: center; }
+.botoes.linha { flex-direction: row; justify-content: center; margin-top: 2vh; }
+.botoes button, #listaFases button, .carta {
+  min-width: calc(var(--u) * 28); padding: 1.2vh 2vw; border-radius: 14px; border: 2px solid rgba(255,255,255,0.5);
+  background: linear-gradient(180deg, #2f6c3a, #1f4a27); font-size: calc(var(--u) * 2.2); font-weight: 800; box-shadow: 0 4px 0 #0e2a14;
+}
+.botoes button.grande { font-size: calc(var(--u) * 2.9); min-width: calc(var(--u) * 34); background: linear-gradient(180deg, #ff8a3d, #d65516); box-shadow: 0 5px 0 #7a2a06; }
+.botoes button:disabled { opacity: 0.35; }
+.botoes button.perigo { background: linear-gradient(180deg, #7a2a2a, #4a1414); }
+.botoes button:active, .carta:active, #listaFases button:active { transform: translateY(3px); box-shadow: none; }
+.pequena { font-size: calc(var(--u) * 1.6); opacity: 0.85; margin: 1vh 0; }
+.volume { font-size: calc(var(--u) * 2); display: flex; align-items: center; gap: 1vw; }
+.volume input { width: calc(var(--u) * 26); height: 30px; touch-action: pan-x; }
+
+#listaFases { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1vh 1vw; }
+#listaFases button { min-width: 0; padding: 1vh 0.6vw; font-size: calc(var(--u) * 1.5); display: flex; flex-direction: column; align-items: center; gap: 2px; }
+#listaFases button .n { font-size: 1.7em; }
+#listaFases button .st { font-size: 0.8em; font-weight: 600; opacity: 0.9; }
+#listaFases button.pronta { background: linear-gradient(180deg, #ff8a3d, #d65516); box-shadow: 0 4px 0 #7a2a06; }
+#listaFases button.bloq, #listaFases button.breve { background: linear-gradient(180deg, #3a3f44, #24282c); box-shadow: 0 4px 0 #111; }
+
+#cartasMelhoria { display: flex; gap: 2vw; justify-content: center; margin: 1vh 0; }
+.carta { display: flex; flex-direction: column; align-items: center; gap: 0.6vh; width: calc(var(--u) * 24); min-width: 0; padding: 2vh 1vw;
+  background: linear-gradient(180deg, #2a4f7a, #183252); box-shadow: 0 5px 0 #0b1a2c; }
+.carta .ic { font-size: calc(var(--u) * 5); }
+.carta .t { font-size: calc(var(--u) * 2.1); }
+.carta .x { font-size: calc(var(--u) * 1.5); font-weight: 600; opacity: 0.9; }
+.carta .q { font-size: calc(var(--u) * 1.3); font-weight: 600; color: #b5f28a; }
+
+.assinatura { position: absolute; bottom: calc(var(--sa-b) + 1.5vh); left: 0; right: 0; display: flex; align-items: center; justify-content: center;
+  gap: 8px; font-size: calc(var(--u) * 1.5); opacity: 0.9; pointer-events: none; }
+.assinatura img { width: calc(var(--u) * 4.2); height: calc(var(--u) * 4.2); border-radius: 50%; }
+#versao { position: fixed; right: calc(var(--sa-r) + 8px); bottom: calc(var(--sa-b) + 4px); font-size: 11px; opacity: 0.5; pointer-events: none; }
+body.jogando #versao { display: none; }
+
+.celular { width: 60px; height: 100px; border: 5px solid #fff; border-radius: 12px; margin: 0 auto 3vh; animation: girar 2s infinite ease-in-out; }
+@keyframes girar { 0%, 20% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+#telaGirar { z-index: 50; background: #0d140d; }
+#telaGirar h2 { font-size: 26px; }
+#telaGirar .pequena { font-size: 16px; }
