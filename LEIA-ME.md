@@ -283,3 +283,11 @@ F ou botão direito = golpe, E = tanque, P ou Esc = pausa.
 - As fases liberadas, as melhorias e os recordes agora sobem junto do nome (coluna `progresso` de `bf_ranking`, funções `bf_entrar` e `bf_guardar`, arquivo `Jogos\aviaozinho\ranking_entrar.sql`). A partida em andamento (checkpoint) continua só no aparelho.
 - Não tem senha: quem digitar o nome e tocar em "Sou eu" entra como aquele jogador.
 - Conserto: jogador novo nascia marcado na temporada 1 e perdia os recordes guardados no aparelho ao abrir o jogo de novo. Agora nasce na temporada em vigor.
+
+## O que mudou na versão 0.17.0 (escolha do jogador igual aos outros Jogos da Varanda)
+
+- A tela de escolher o jogador passou a ter "JÁ JOGUEI" (lista "Toque no seu nome", com os jogadores do aparelho e os nomes do ranking) e "SOU NOVO" (cadastrar um nome que ainda não existe). O botão "Sou eu" da 0.16.0 saiu.
+- Quem já tem jogador no aparelho cai direto na lista. Com 9 nomes ou mais aparece o campo "Procurar nome".
+- Tocar num nome que veio do ranking traz as fases, as melhorias e os recordes daquele jogador para o aparelho (precisa de internet).
+- Lista de nomes: função `bf_nomes` (arquivo `Jogos\aviaozinho\ranking_entrar.sql`).
+- Em teste automático, o aparelho novo precisa de um toque em `#btSouNovo` antes de `#campoNome` e `#btEntrarNome`.
