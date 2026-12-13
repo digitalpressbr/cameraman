@@ -311,3 +311,11 @@ F ou botão direito = golpe, E = tanque, P ou Esc = pausa.
 - De máquina ficaram só os olhos vermelhos acesos e a coleira de aço com uma luz. Eles continuam piscando no aviso do ataque.
 - Ataque, energia, pontos e quantidade por fase não mudaram, então o ranking não foi zerado.
 
+## O que mudou na versão 0.19.0 (bichos da neve, fase 5 mais difícil e tela de fases)
+
+- Na floresta nevada (fase 5) o lobo é o lobo-ártico (branco) e o urso é o urso-polar. Nas outras fases continuam o lobo-cinzento e o urso-pardo. A variante sai de `fase.cenario.neve` (`criarLoboRobo(neve)`, `criarUrsoRobo(neve)` em `js/modelos6.js`).
+- Fase 5 com mais inimigos no caminho: 5 lobos e 2 ursos (eram 3 e 1), 9 voadores, 5 soldados e 4 robôs de escudo.
+- Menu: botão "Escolher fase" sempre à vista. A tela de fases mostra as vencidas (com estrelas, recorde e tempo, e "Jogar de novo"), a próxima a jogar em destaque, as bloqueadas e o total de pontos.
+- O total do jogador é a soma do recorde de cada fase, e é esse total que vai para o ranking.
+- A dificuldade da fase 5 mudou: ranking na temporada 5.
+
