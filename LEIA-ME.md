@@ -291,3 +291,14 @@ F ou botão direito = golpe, E = tanque, P ou Esc = pausa.
 - Tocar num nome que veio do ranking traz as fases, as melhorias e os recordes daquele jogador para o aparelho (precisa de internet).
 - Lista de nomes: função `bf_nomes` (arquivo `Jogos\aviaozinho\ranking_entrar.sql`).
 - Em teste automático, o aparelho novo precisa de um toque em `#btSouNovo` antes de `#campoNome` e `#btEntrarNome`.
+
+## O que mudou na versão 0.18.0 (bichos-robô no caminho e túnel de pedra)
+
+- Lobo-robô e urso-robô (modelos próprios, arquivo `js/modelos6.js`) aparecem no caminho das fases 2 a 5. A fase 1 não mudou.
+  - Lobo: corre em ziguezague, abaixa e pisca os olhos (aviso), dá o bote em linha reta e foge para voltar. Metade vem pela frente e metade pelas costas, pelo caminho por onde o jogador passou. Vale 120 pontos e sempre deixa um caixotinho de munição.
+  - Urso: anda devagar e aguenta muito tiro. De longe levanta e ruge (aviso) e investe em linha reta; depois fica parado, cansado, que é a hora de atirar. De perto dá patada. Vale 400 pontos e deixa dois caixotinhos.
+  - Os dois atacam o tanque também. O golpe de perto empurra o lobo; o urso quase não sai do lugar.
+- Quantidade por fase: fase 2 = 3 lobos; fases 3, 4 e 5 = 3 lobos e 1 urso (nas fases 3 a 5 eles entraram no lugar de parte dos robôs voadores). Nas ondas do desenho da fase: `lobos: n` e `ursos: n`.
+- Túnel de pedra na chegada da arena das fases 3 e 5 (campo `tuneis` do desenho da fase, em `js/mundo.js`): abóbada de pedra, arcos de aço e lâmpadas. Dentro dele a tela escurece e não chove nem neva. O tanque passa.
+- Como a dificuldade mudou, o ranking foi para a temporada 4 (pontos zerados; nomes, fases liberadas e melhorias continuam).
+- Medição com o jogador automático (uma tentativa por fase, venceu em todas): fase 2 perdeu 1 vida até o chefe, fase 3 perdeu 3, fase 4 perdeu 2 e fase 5 perdeu 3.
