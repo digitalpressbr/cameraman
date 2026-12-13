@@ -302,3 +302,12 @@ F ou botão direito = golpe, E = tanque, P ou Esc = pausa.
 - Túnel de pedra na chegada da arena das fases 3 e 5 (campo `tuneis` do desenho da fase, em `js/mundo.js`): abóbada de pedra, arcos de aço e lâmpadas. Dentro dele a tela escurece e não chove nem neva. O tanque passa.
 - Como a dificuldade mudou, o ranking foi para a temporada 4 (pontos zerados; nomes, fases liberadas e melhorias continuam).
 - Medição com o jogador automático (uma tentativa por fase, venceu em todas): fase 2 perdeu 1 vida até o chefe, fase 3 perdeu 3, fase 4 perdeu 2 e fase 5 perdeu 3.
+
+## O que mudou na versão 0.18.1 (lobo e urso com corpo de bicho de verdade)
+
+- O lobo e o urso foram refeitos em `js/modelos6.js`. Saíram as placas de aço e os blocos: agora o corpo é uma pele contínua, do quadril ao focinho, com a anatomia do animal (peito fundo, cintura, juba do pescoço, testa, focinho, orelhas, jarrete, patas com garras).
+- Pelagem em camadas (três cascas com recorte de fios), que deixa a beirada do bicho felpuda.
+- Cores naturais: lobo-cinzento (dorso escuro, lados pardos, barriga e focinho creme) e urso-pardo (corcova com pontas claras, pernas escuras, focinho claro).
+- De máquina ficaram só os olhos vermelhos acesos e a coleira de aço com uma luz. Eles continuam piscando no aviso do ataque.
+- Ataque, energia, pontos e quantidade por fase não mudaram, então o ranking não foi zerado.
+
