@@ -185,6 +185,39 @@ export const tocar = {
     tom({ f1: 130, f2: 40, dur: 0.55, vol: 0.55 * v, tipo: 'sawtooth', dist: true });
     for (let i = 0; i < 4; i++) ruido({ dur: 0.05, f: 900 + Math.random() * 1500, q: 2, vol: 0.12 * v, inicio: 0.2 + Math.random() * 0.5 });  // destroços
   },
+  // trovão ao longe: ronco comprido que vai e volta
+  trovao(d = 60) {
+    const v = Math.min(1, 1.3 / (1 + d / 45));
+    ruido({ dur: 2.6, f: 950, f2: 180, q: 0.4, vol: 0.5 * v, tipo: 'lowpass', ataque: 0.08, ecoQtd: 0.8 });
+    ruido({ dur: 1.2, f: 700, q: 0.5, vol: 0.24 * v, inicio: 0.25, ataque: 0.1 });
+    tom({ f1: 95, f2: 40, dur: 1.6, vol: 0.3 * v, tipo: 'sawtooth', dist: true, ataque: 0.05 });
+    for (let i = 0; i < 3; i++) ruido({ dur: 0.5, f: 500 + Math.random() * 500, q: 0.6, vol: 0.2 * v, inicio: 0.5 + i * 0.45 + Math.random() * 0.2, ataque: 0.05 });
+  },
+  // raio caindo perto: estalo seco, estrondo e o trovão por cima
+  raio(d = 0) {
+    const v = longe(d * 0.5);
+    ruido({ dur: 0.09, f: 3200, vol: 0.7 * v, tipo: 'highpass', q: 0.5 });
+    ruido({ dur: 0.5, f: 2600, f2: 500, q: 0.6, vol: 0.7 * v, ecoQtd: 0.7 });
+    if (!amostra('explosao', { vol: 0.7 * v, taxa: 0.75, ecoQtd: 0.8 })) tom({ f1: 160, f2: 40, dur: 0.8, vol: 0.5 * v, tipo: 'sawtooth', dist: true });
+    tocar.trovao(d * 0.4);
+  },
+  // bala batendo na lataria
+  metal(d = 0) {
+    const v = longe(d);
+    tom({ f1: 1900 + Math.random() * 600, f2: 900, dur: 0.07, vol: 0.2 * v, tipo: 'square' });
+    ruido({ dur: 0.05, f: 3000, q: 1.5, vol: 0.22 * v });
+  },
+  cabecaSolta() {
+    tom({ f1: 300, f2: 1200, dur: 0.5, vol: 0.25, tipo: 'sawtooth' });
+    ruido({ dur: 0.4, f: 800, f2: 3000, q: 0.8, vol: 0.25 });
+    tom({ f1: 1400, f2: 1400, dur: 0.08, vol: 0.2, tipo: 'square', inicio: 0.45 });
+  },
+  cabecaEncaixa() {
+    tom({ f1: 900, f2: 300, dur: 0.25, vol: 0.25, tipo: 'sawtooth' });
+    ruido({ dur: 0.08, f: 1500, q: 1, vol: 0.4, inicio: 0.22 });
+    tom({ f1: 500, f2: 520, dur: 0.1, vol: 0.2, tipo: 'square', inicio: 0.24 });
+  },
+  desvio() { ruido({ dur: 0.22, f: 600, f2: 2600, q: 1.4, vol: 0.3 }); },
   golpe() { ruido({ dur: 0.16, f: 500, f2: 2000, q: 1.2, vol: 0.3 }); },
   impacto() {
     tom({ f1: 280, f2: 90, dur: 0.11, vol: 0.4, tipo: 'triangle', dist: true });
@@ -464,7 +497,24 @@ export function fogo(forca) {
   fogoNo.g.gain.setTargetAtTime(Math.max(0, Math.min(1, forca)) * 0.6, ctx.currentTime, 0.2);
 }
 
-export function pararContinuos() { motor(false); fogo(0); }
+// Chuva caindo na mata: "forca" de 0 a 1.
+let chuvaNo = null;
+export function chuva(forca) {
+  if (!ctx) return;
+  if (!chuvaNo) {
+    if (forca <= 0) return;
+    const s = ctx.createBufferSource(); s.buffer = ruidoBuf; s.loop = true;
+    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2300; f.Q.value = 0.25;
+    const f2 = ctx.createBiquadFilter(); f2.type = 'highpass'; f2.frequency.value = 450;
+    const g = ctx.createGain(); g.gain.value = 0;
+    s.connect(f); f.connect(f2); f2.connect(g); g.connect(mestre); s.start();
+    chuvaNo = { g };
+  }
+  chuvaNo.g.gain.setTargetAtTime(Math.max(0, Math.min(1, forca)) * 0.17, ctx.currentTime, 0.6);
+}
+export const estadoChuva = () => chuvaNo && chuvaNo.g.gain.value;
+
+export function pararContinuos() { motor(false); fogo(0); chuva(0); }
 
 // Vento leve nas folhas e passarinhos de vez em quando.
 export function ambienteLigar() {

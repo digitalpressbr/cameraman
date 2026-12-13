@@ -355,3 +355,49 @@ tex.ceuFoto = (pronto) => {
   if (_ceuFoto) { Promise.resolve().then(() => pronto(_ceuFoto)); return; }
   carregador.load('img/tex/ceu.jpg', t => { t.colorSpace = THREE.SRGBColorSpace; _ceuFoto = _ceuFoto || t; pronto(_ceuFoto); }, undefined, () => {});
 };
+
+// ---------------- neve (desenhada pelo jogo): chão coberto, caminho pisado e árvore com neve por cima
+tex.neve = () => unica('neve', () => {
+  const n = 512, r = semente(77);
+  const c = pintar(n, esticar(fbm(n, r), 0.2, 0.8), [[192, 205, 224], [220, 229, 240], [240, 244, 250], [252, 253, 255]], (x) => {
+    for (let i = 0; i < 46; i++) { x.fillStyle = `rgba(140,164,196,${0.08 + r() * 0.12})`; x.beginPath(); x.ellipse(r() * n, r() * n, 8 + r() * 26, 3 + r() * 9, r() * 3, 0, 6.3); x.fill(); }   // sombra azulada das ondulações
+    for (let i = 0; i < 2600; i++) { x.fillStyle = `rgba(255,255,255,${0.25 + r() * 0.5})`; x.fillRect(r() * n, r() * n, 1, 1); }    // brilho dos cristais
+  });
+  return pronta(c, { aniso: 8 });
+});
+tex.nevePisada = () => unica('nevePisada', () => {
+  const n = 512, r = semente(78);
+  const c = pintar(n, esticar(fbm(n, r), 0.2, 0.8), [[146, 148, 152], [180, 184, 190], [206, 211, 218], [226, 230, 236]], (x) => {
+    for (let i = 0; i < 520; i++) { x.fillStyle = `rgba(${90 + r() * 40 | 0},${80 + r() * 30 | 0},${70 + r() * 30 | 0},${0.12 + r() * 0.2})`; x.beginPath(); x.ellipse(r() * n, r() * n, 2 + r() * 7, 1 + r() * 4, r() * 3, 0, 6.3); x.fill(); }   // terra aparecendo
+  });
+  return pronta(c, { aniso: 8 });
+});
+// copia a textura de uma árvore e põe neve na parte de cima de cada camada de galhos (os galhos continuam verdes por baixo)
+function nevar(base, nome, forca = 1) {
+  return unica(nome, () => {
+    const src = base.image, w = src.width, h = src.height, c = tela(w, h), x = c.getContext('2d'), r = semente(w + h);
+    x.drawImage(src, 0, 0);
+    x.globalCompositeOperation = 'source-atop';                  // montinhos de neve só em cima do que já é galho
+    for (let i = 0; i < 150 * forca; i++) {
+      x.fillStyle = `rgba(244,248,255,${0.55 + r() * 0.4})`;
+      x.beginPath(); x.ellipse(r() * w, r() * h, (7 + r() * 20) * forca, 2.5 + r() * 5, (r() - 0.5) * 0.5, 0, 6.3); x.fill();
+    }
+    x.globalCompositeOperation = 'source-over';
+    const img = x.getImageData(0, 0, w, h), d = img.data, N = Math.round(h * 0.03 * forca);
+    for (let px = 0; px < w; px++) {
+      let resto = 0, vazio = 9;
+      for (let py = 0; py < h; py++) {
+        const i = (py * w + px) * 4;
+        if (d[i + 3] > 110) {
+          if (vazio >= 3) resto = N;                               // borda de cima de uma camada: a neve assenta ali
+          if (resto > 0) { const k = Math.min(1, resto / N * 1.3); d[i] += (246 - d[i]) * k; d[i + 1] += (249 - d[i + 1]) * k; d[i + 2] += (255 - d[i + 2]) * k; resto--; }
+          vazio = 0;
+        } else vazio++;
+      }
+    }
+    x.putImageData(img, 0, 0);
+    return pronta(c, { repetir: false });
+  });
+}
+tex.pinheiroNeve = () => nevar(tex.pinheiroInteiro(), 'pinheiroNeve');
+tex.copaNeve = () => nevar(tex.copaInteira(), 'copaNeve', 1.4);

@@ -12,6 +12,8 @@ import { criarCameraman, armarAliado, criarDrone, criarTVManRoxo, criarMaosAK, c
 import { criarTanque, criarAK } from './realista.js';
 import { criarSerra, criarCameramanPrivada, criarDesentupidor } from './modelos2.js';
 import { criarSoldado, criarTiroLaser, criarCaixaSomGigante, criarFio, geoOnda, materialOnda } from './modelos3.js';
+import { criarTVManCabeca, criarMiraTorreta } from './modelos4.js';
+import { criarClima } from './clima.js';
 import { tex } from './texturas.js';
 
 window.__cmIniciado = true;
@@ -146,7 +148,7 @@ addEventListener('orientationchange', () => setTimeout(redimensionar, 200));
 
 // ---------------------------------------------------------------- estado
 let estado = 'carregando';   // menu | jogando | pausado | morto | vitoria | tela
-let numFase = 1, fase = null, mundo = null, D = null;
+let numFase = 1, fase = null, mundo = null, D = null, clima = null;
 const jog = {
   pos: new THREE.Vector3(), yaw: 0, pitch: 0, energia: 100, energiaMax: 100, vidas: 4, municao: 60, balas: 6,
   noTanque: false, protecao: 0, esperaTiro: 0, esperaGolpe: 0, esperaClique: 0, passo: 0, recuo: 0, golpeAnim: 0,
@@ -249,6 +251,9 @@ function montarFase(n) {
   renderer.toneMappingExposure = L.exposicao ?? 1.12;
   cena.fog = new THREE.Fog(mundo.corHorizonte, L.nevoaPerto ?? 32, L.nevoaLonge ?? 108);
   D = mundo.desenho;
+  // chuva, tempestade, sol saindo, neve: só nas fases que têm clima
+  clima = criarClima(cena, fase, qualidade, { sol, hemi, renderer });
+  if (!clima) som.chuva(0);
   ambienteFeito = false; criarAmbiente();
   mundo.aoTrocarCeu = () => { ambienteFeito = false; criarAmbiente(); cena.fog.color.copy(mundo.corHorizonte); };   // céu de foto carregou: refaz o reflexo
   mundo.aoLancarBola = a => { if (a.bloqueia) dica('Cuidado! Bola de fogo no céu!', 3, 'bola'); };
@@ -257,6 +262,10 @@ function montarFase(n) {
   };
   mundo.aoCairArvore = (a, d) => {
     jog.tremor = Math.max(jog.tremor, 0.5 / (1 + d / 10));
+  };
+  mundo.aoCairRaio = (a, d) => {            // raio na árvore: o céu clareia de uma vez e apaga devagar
+    if (clima) clima.relampago(1, false);
+    jog.tremor = Math.max(jog.tremor, 0.55 / (1 + d / 18));
   };
 
   const m = melhoriasAtuais();
@@ -273,12 +282,14 @@ function montarFase(n) {
 
   // chefe
   const privada = fase.chefeTipo === 'privada', caixaSom = fase.chefeTipo === 'caixaSom';
-  const cg = caixaSom ? criarCaixaSomGigante() : privada ? criarCameramanPrivada() : criarTVManRoxo(); cena.add(cg); sombra(cg); criarBlob(cg, caixaSom ? 3.3 : privada ? 2 : 1.3);
-  if (caixaSom) cg.rotation.order = 'YXZ';
+  const duas = fase.chefeTipo === 'cabeca' ? criarTVManCabeca() : null;          // corpo e cabeça separados
+  const cg = duas ? duas.corpo : caixaSom ? criarCaixaSomGigante() : privada ? criarCameramanPrivada() : criarTVManRoxo(); cena.add(cg); sombra(cg); criarBlob(cg, duas ? 1.5 : caixaSom ? 3.3 : privada ? 2 : 1.3);
+  if (caixaSom || duas) cg.rotation.order = 'YXZ';
   const estrelas = new THREE.Group();
   for (let i = 0; i < 3; i++) { const e = new THREE.Mesh(new THREE.OctahedronGeometry(0.22), mat(0xffe14a, { brilho: true })); e.position.set(Math.cos(i * 2.1) * 0.9, 0, Math.sin(i * 2.1) * 0.9); estrelas.add(e); }
   estrelas.position.y = caixaSom ? 8.6 : privada ? 4.3 : 4.1; estrelas.visible = false; cg.add(estrelas);
   if (caixaSom) estrelas.scale.setScalar(2.4);
+  if (duas) { duas.cabeca.add(estrelas); estrelas.position.y = 1.4; estrelas.scale.setScalar(1.3); }
   const anelAviso = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.08, 6, 28), new THREE.MeshBasicMaterial({ color: 0xff4040, transparent: true, opacity: 0.8 }));
   anelAviso.rotation.x = Math.PI / 2; anelAviso.position.y = 0.2; anelAviso.visible = false; cg.add(anelAviso);
   chefe = {
@@ -286,11 +297,18 @@ function montarFase(n) {
     estado: 'aguardando', t: 0, ativo: false, fase2: false, investidas: 0, ang: 0, dir: new THREE.Vector3(), acertou: false,
     flash: 0, estrelas, anelAviso, nome: fase.chefe,
     // onde o tiro acerta (altura a partir do chão do chefe e raio) e o meio do corpo, para o aliado mirar
-    esf: caixaSom ? [{ dy: 1.55, r: 1.3 }, { dy: 4.5, r: 1.65 }, { dy: 7.05, r: 1.35 }] : privada ? [{ dy: 1.7, r: 1.45 }, { dy: 3.85, r: 1.05 }] : [{ dy: 1.75, r: 0.85 }, { dy: 2.95, r: 0.9 }],
-    meio: caixaSom ? 4.5 : privada ? 2.8 : 1.8, dest: new THREE.Vector3(), rajadas: 0, mao: 0, lancT: 0, rearmar: 0,
+    esf: duas ? [{ dy: 1.5, r: 0.95 }, { dy: 3.1, r: 1.0 }, { dy: 4.87, r: 1.0 }] : caixaSom ? [{ dy: 1.55, r: 1.3 }, { dy: 4.5, r: 1.65 }, { dy: 7.05, r: 1.35 }] : privada ? [{ dy: 1.7, r: 1.45 }, { dy: 3.85, r: 1.05 }] : [{ dy: 1.75, r: 0.85 }, { dy: 2.95, r: 0.9 }],
+    meio: duas ? 3.0 : caixaSom ? 4.5 : privada ? 2.8 : 1.8, dest: new THREE.Vector3(), rajadas: 0, mao: 0, lancT: 0, rearmar: 0,
     // Caixa de Som Gigante: ondas da série, passo da caminhada, queda do céu, braço que cai na segunda etapa
     serie: 0, angOnda: 0, ladoOnda: 1, andar: 0, vy: 0, bracoSolto: null, previa: null,
+    // TV Man de Cabeça Destacável: a cabeça (modelo separado), as linhas de mira, o desvio e a salva de lasers
+    cab: duas ? duas.cabeca : null, miras: [], esquiva: 0, desvioT: 0, desvX: 0, desvZ: 0, atirou: false, salva: 0, alvoV: null, esfJunto: null, esfSolta: null,
   };
+  if (duas) {
+    cena.add(duas.cabeca); sombra(duas.cabeca); criarBlob(duas.cabeca, 0.95); duas.cabeca.visible = false;
+    for (let i = 0; i < 2; i++) { const m = criarMiraTorreta(); cena.add(m); chefe.miras.push(m); }
+    chefe.esfJunto = chefe.esf; chefe.esfSolta = [{ dx: 0, dy: 0, dz: 0, r: 1.08 }]; chefe.alvoV = new THREE.Vector3();
+  }
   chefe.pos.set(D.arena.x, 16, D.arena.z - 10); cg.visible = false;
 
   ondas = D.ondas.map(o => ({ ...o, feita: false }));
@@ -356,9 +374,10 @@ function colocarNoCheckpoint() {
   for (const p of projeteis) cena.remove(p.m); projeteis = [];
   for (const p of tirosInimigos) cena.remove(p.g); tirosInimigos = [];
   if (chefe.ativo && chefe.estado !== 'derrotado') {
-    const privada = fase.chefeTipo === 'privada', caixaSom = fase.chefeTipo === 'caixaSom';
-    chefe.estado = caixaSom ? 'andando' : privada ? 'voando' : 'rondando'; chefe.t = 3.5; chefe.rajadas = 0;
-    chefe.pos.set(D.arena.x, caixaSom ? 0 : privada ? 2 : 0.5, D.arena.z - 10); chefe.dest.copy(chefe.pos);
+    const privada = fase.chefeTipo === 'privada', caixaSom = fase.chefeTipo === 'caixaSom', cabeca = fase.chefeTipo === 'cabeca';
+    chefe.estado = caixaSom || cabeca ? 'andando' : privada ? 'voando' : 'rondando'; chefe.t = 3.5; chefe.rajadas = 0;
+    chefe.pos.set(D.arena.x, caixaSom || cabeca ? 0 : privada ? 2 : 0.5, D.arena.z - 10); chefe.dest.copy(chefe.pos);
+    if (cabeca) encaixarCabeca(chefe);                    // a cabeça volta para o corpo
     if (caixaSom) { const u = chefe.g.userData; u.corpo.rotation.set(0, 0, 0); u.corpo.position.y = 0; u.cabeca.rotation.z = 0; }
     if (privada) { const u = chefe.g.userData; u.desD.visible = u.desE.visible = true; }
   }
@@ -751,11 +770,12 @@ function esferasDe(a) {
   if (!a.esf) return [{ c: a.pos, r: a.raio }];
   // chefe e soldados de corpo inteiro: várias esferas, uma em cima da outra
   const n = a.esf.length, l = _poolEsf[n] || (_poolEsf[n] = a.esf.map(() => ({ c: new THREE.Vector3(), r: 0 })));
-  for (let i = 0; i < n; i++) { l[i].c.set(a.pos.x, a.pos.y + a.esf[i].dy, a.pos.z); l[i].r = a.esf[i].r; }
+  for (let i = 0; i < n; i++) { const e = a.esf[i]; l[i].c.set(a.pos.x + (e.dx || 0), a.pos.y + e.dy, a.pos.z + (e.dz || 0)); l[i].r = e.r; }
   return l;
 }
 const escondido = a => !!a.arv && a.estado === 'escondido';
 // distância até o primeiro tronco de árvore grossa no caminho do tiro (a bala para nele)
+let _troncoBatido = null;
 function raioTronco(o, d, max) {
   const T = mundo.troncos; let m = Infinity;
   if (!T || !T.length) return m;
@@ -764,7 +784,7 @@ function raioTronco(o, d, max) {
     const fx = o.x - tr.x, fz = o.z - tr.z, b = fx * d.x + fz * d.z, c = fx * fx + fz * fz - tr.r * tr.r;
     const disc = b * b - a * c; if (disc < 0) continue;
     const t = (-b - Math.sqrt(disc)) / a;
-    if (t > 0 && t < max && t < m) { const y = o.y + d.y * t; if (y > 0 && y < tr.alt) m = t; }
+    if (t > 0 && t < max && t < m) { const y = o.y + d.y * t; if (y > 0 && y < tr.alt) { m = t; _troncoBatido = tr; } }
   }
   return m;
 }
@@ -805,6 +825,7 @@ function atirarAK() {
   clarao(boca, 0.55, 0.05);
   soltarCapsula();
   if (h) { placar.acertos++; causarDano(h.alvo, jog.dano, fim, 'jogador'); marcarAcerto(); soltarFaiscas(fim, 4 + Math.min(6, (jog.dano - BASE.danoAK) / 2 | 0)); }
+  else if (madeira && _troncoBatido && _troncoBatido.metal) { soltarFaiscas(fim, 4, 0xffe9a8, 4, 0.16); tocar.metal(alcance); }      // bala na lataria do jipe: faíscas
   else if (madeira) { soltarFaiscas(fim, 3, 0xc9a273, 2, 0.14); tocar.madeira(alcance); }      // bala no tronco: lascas de madeira
   else if (chao) {                       // bala no chão: poeira e, às vezes, o zunido do ricochete
     mundo.soltarChama(fim.x, 0.15, fim.z, 0.9, 0.5, 'poeira'); soltarFaiscas(fim, 1, 0xffe0a0, 2, 0.15);
@@ -1129,6 +1150,17 @@ function atualizarChefe(dt) {
   const c = chefe, A = D.arena, cd = fase.chefeDados;
   if (c.estado === 'derrotado') {
     c.t -= dt;
+    if (fase.chefeTipo === 'cabeca') {                      // a cabeça cai girando e o corpo tomba de costas
+      const h = c.cab;
+      for (const m of c.miras) m.visible = false;
+      h.position.y = Math.max(0.75, h.position.y - dt * 3.4); h.rotation.z += dt * 3; h.rotation.y += dt * 4; h.userData.jatoMat.opacity = 0;
+      h.userData.telaMat.color.setRGB(0.3 + Math.random() * 0.5, 0.3, 0.3);
+      c.g.rotation.x = Math.min(1.5, (2.2 - c.t) * (2.2 - c.t) * 0.6);
+      if (!c.tombou && c.g.rotation.x >= 1.5) { c.tombou = true; tocar.bracoCai(); jog.tremor = Math.max(jog.tremor, 0.4); }
+      if (Math.random() < dt * 14) soltarFaiscas(tmpV.set(h.position.x + (Math.random() - 0.5), h.position.y + Math.random(), h.position.z + (Math.random() - 0.5)), 5, 0x7ffcf0, 6, 0.4);
+      if (c.t <= 0 && c.g.visible) { explosao(tmpV.set(h.position.x, 1.2, h.position.z), 3.5); explosao(tmpV.set(c.pos.x, 1.8, c.pos.z), 3.5); c.g.visible = false; h.visible = false; vitoria(); }
+      return;
+    }
     if (fase.chefeTipo === 'caixaSom') {                    // o gigante cai de costas
       c.g.rotation.x = Math.min(1.5, (2.2 - c.t) * (2.2 - c.t) * 0.55);
       if (!c.tombou && c.g.rotation.x >= 1.5) { c.tombou = true; tocar.bracoCai(); jog.tremor = Math.max(jog.tremor, 0.5); }
@@ -1144,7 +1176,8 @@ function atualizarChefe(dt) {
     jog.chefeCp = true; atualizarMarcos(); salvarPartida();
     $('chefe').classList.remove('oculto'); $('nomeChefe').textContent = c.nome.toUpperCase();
     aviso(c.nome + '!', 2.2);
-    if (fase.chefeTipo === 'caixaSom') dica('Ele solta ondas de som pelo chão. Corra para a abertura da onda ou fique atrás de uma pedra!', 9, 'chefe');
+    if (fase.chefeTipo === 'cabeca') dica('A cabeça dele sai voando e atira laser. Quando aparecerem as linhas vermelhas, corra para o lado ou fique atrás de uma pedra!', 9, 'chefe');
+    else if (fase.chefeTipo === 'caixaSom') dica('Ele solta ondas de som pelo chão. Corra para a abertura da onda ou fique atrás de uma pedra!', 9, 'chefe');
     else if (fase.chefeTipo === 'privada') dica('Quando a lente dele piscar, ele vai lançar os desentupidores. Corra para o lado ou se esconda atrás de uma pedra!', 8, 'chefe');
     else dica('Quando a tela dele ficar VERMELHA, ele vai avançar. Corra para o lado! Depois ele fica tonto.', 7, 'chefe');
     tocar.aviso();
@@ -1157,6 +1190,7 @@ function atualizarChefe(dt) {
   c.t -= dt;
   if (fase.chefeTipo === 'privada') { logicaPrivada(c, dt, A, naArena, alvoX, alvoZ, dx, dz, dist); barraDoChefe(); return; }
   if (fase.chefeTipo === 'caixaSom') { logicaCaixaSom(c, dt, A, naArena, alvoX, alvoZ, dx, dz, dist); barraDoChefe(); return; }
+  if (fase.chefeTipo === 'cabeca') { logicaCabeca(c, dt, A, naArena, alvoX, alvoZ, dx, dz, dist); barraDoChefe(); return; }
   const ux = c.g.userData;
   const corTela = ux.telaMat.color;
   if (ux.chiado) ux.chiado.offset.set(Math.random(), Math.random());   // chiado da TV
@@ -1226,6 +1260,176 @@ function barraDoChefe() { $('barraChefe').firstElementChild.style.width = (Math.
 function chefeNaArena(c, A) {
   const ax = c.pos.x - A.x, az = c.pos.z - A.z, ad = Math.hypot(ax, az);
   if (ad > A.r - 2) { c.pos.x = A.x + ax / ad * (A.r - 2); c.pos.z = A.z + az / ad * (A.r - 2); }
+}
+
+// Chefe da fase 4, TV Man de Cabeça Destacável. O corpo anda devagar com a cabeça no lugar e as torretas dão um disparo.
+// Depois a cabeça se solta e voa em volta do jogador: para, mira (duas linhas vermelhas) e dispara os lasers. Enquanto voa,
+// ela desvia de um tiro de vez em quando. Depois de três rajadas a cabeça cansa, desce e fica fácil de acertar; aí volta ao corpo.
+function destinoCabeca(c, A, alvoX, alvoZ) {
+  const h = c.cab, atual = Math.atan2(h.position.z - alvoZ, h.position.x - alvoX);
+  const ang = atual + (Math.random() < 0.5 ? -1 : 1) * (0.9 + Math.random() * 1.2), R = 9.5 + Math.random() * 4;
+  c.dest.set(alvoX + Math.cos(ang) * R, 0, alvoZ + Math.sin(ang) * R);
+  const ax = c.dest.x - A.x, az = c.dest.z - A.z, ad = Math.hypot(ax, az);
+  if (ad > A.r - 3.5) { c.dest.x = A.x + ax / ad * (A.r - 3.5); c.dest.z = A.z + az / ad * (A.r - 3.5); }
+}
+function encaixarCabeca(c) {
+  const u = c.g.userData, h = c.cab;
+  h.position.set(c.pos.x, c.pos.y + u.alturaCabeca, c.pos.z); h.rotation.set(0, c.g.rotation.y, 0);
+  c.esf = c.esfJunto; c.atirou = false; c.rajadas = 0; c.desvioT = 0;
+  for (const m of c.miras) m.visible = false;
+  u.bracoE.rotation.set(0, 0, 0); u.bracoD.rotation.set(0, 0, 0); u.tronco.rotation.x = 0;
+}
+function laserDaTorreta(c, i, alvoX, alvoZ, frente) {
+  const h = c.cab, cd = fase.chefeDados;
+  h.updateMatrixWorld(true);
+  const origem = h.localToWorld(new THREE.Vector3().copy(h.userData.bocas[i]));
+  const noT = jog.noTanque, tempo = Math.hypot(alvoX - origem.x, alvoZ - origem.z) / cd.velocidadeTiro;
+  const vx = noT ? -Math.sin(tanque.rumo) * tanque.vel : jog.vx, vz = noT ? -Math.cos(tanque.rumo) * tanque.vel : jog.vz;
+  // cada torreta mira um pouco à frente de quem está correndo, mas não tudo: quem muda de direção escapa
+  const alvo = _vL.set(alvoX + vx * tempo * frente, noT ? 1.9 : 1.15, alvoZ + vz * tempo * frente);
+  const v = alvo.sub(origem).normalize().multiplyScalar(cd.velocidadeTiro);
+  const g = criarTiroLaser(); g.position.copy(origem); g.lookAt(_olharPara.copy(origem).add(v));
+  cena.add(g);
+  tirosInimigos.push({ g, v: v.clone(), vida: 3, preso: 0, dano: cd.dano, laser: true, livre: 0.14 });
+  soltarFaiscas(origem, 2, 0xff8a4a, 2, 0.14);
+}
+function desviarCabeca(c) {
+  const h = c.cab, ax = h.position.x - jog.pos.x, az = h.position.z - jog.pos.z, ad = Math.hypot(ax, az) || 1, lado = Math.random() < 0.5 ? -1 : 1;
+  c.desvX = -az / ad * lado; c.desvZ = ax / ad * lado;
+  c.desvioT = 0.26; c.esquiva = c.fase2 ? 2.0 : 2.6;
+  tocar.desvio();
+  dica('A cabeça desvia de alguns tiros. Continue atirando: ela não desvia de todos.', 4.5, 'desvio');
+}
+function logicaCabeca(c, dt, A, naArena, alvoX, alvoZ, dx, dz, dist) {
+  const u = c.g.userData, h = c.cab, hu = h.userData, cd = fase.chefeDados, agora = performance.now() * 0.001, e2 = c.fase2;
+  let passo = 0, mirando = false, jato = 0, cansada = false, corpoLigado = true;
+  h.visible = c.g.visible;
+  c.estrelas.visible = c.estado === 'cansada'; c.anelAviso.visible = false;
+  if (c.estrelas.visible) c.estrelas.rotation.y += dt * 5;
+  hu.chiado.offset.set(Math.random(), Math.random());
+  if (c.esquiva > 0) c.esquiva -= dt;
+  const alturaAlvo = jog.noTanque ? 2.2 : 1.2;
+  const olhar = (k = 8) => {
+    const ax = alvoX - h.position.x, az = alvoZ - h.position.z, ad = Math.hypot(ax, az) || 0.001;
+    let dy = Math.atan2(-ax, -az) - h.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    h.rotation.y += dy * Math.min(1, dt * k);
+    h.rotation.x += (Math.atan2(alturaAlvo - h.position.y, ad) - h.rotation.x) * Math.min(1, dt * k);
+    h.rotation.z += (0 - h.rotation.z) * Math.min(1, dt * 6);
+  };
+  const corpoOlha = () => { let dy = Math.atan2(-dx, -dz) - c.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); c.g.rotation.y += dy * Math.min(1, dt * 3); };
+  const naCabeca = () => { h.position.set(c.pos.x, c.pos.y + u.alturaCabeca, c.pos.z); };
+  const dentro = () => {
+    const ax = h.position.x - A.x, az = h.position.z - A.z, ad = Math.hypot(ax, az);
+    if (ad > A.r - 2.5) { h.position.x = A.x + ax / ad * (A.r - 2.5); h.position.z = A.z + az / ad * (A.r - 2.5); }
+  };
+  const foraDaArena = !naArena && Math.hypot(jog.pos.x - A.x, jog.pos.z - A.z) > A.r + 1;
+
+  if (c.estado === 'entrada') {
+    // desce do céu e pousa com um baque
+    if (c.pos.y > 0) {
+      c.vy -= 30 * dt; c.pos.y += c.vy * dt;
+      if (c.pos.y <= 0) {
+        c.pos.y = 0; c.vy = 0; jog.tremor = Math.max(jog.tremor, 0.45); tocar.pisada(0);
+        for (let i = 0; i < 8; i++) mundo.soltarChama(c.pos.x + Math.cos(i * 0.8) * 1.6, 0.3, c.pos.z + Math.sin(i * 0.8) * 1.6, 2, 1.1, 'poeira');
+      }
+    }
+    corpoOlha(); naCabeca(); h.rotation.set(0, c.g.rotation.y, 0);
+    if (c.t <= 0 && c.pos.y <= 0) { c.estado = 'andando'; c.t = 3.4; c.atirou = false; c.rajadas = 0; c.esf = c.esfJunto; }
+  } else if (c.estado === 'andando') {
+    // cabeça no corpo: anda na direção do jogador e as torretas dão um disparo
+    corpoOlha();
+    if (dist > 9 && !foraDaArena) { const v = e2 ? 2.9 : 2.3, p = v * dt; c.pos.x += dx / dist * p; c.pos.z += dz / dist * p; passo = v; chefeNaArena(c, A); }
+    naCabeca(); olhar(6);
+    if (!c.atirou && c.t <= 2.0 && !foraDaArena) {
+      mirando = true;
+      if (c.t <= 1.15) { c.atirou = true; laserDaTorreta(c, 0, alvoX, alvoZ, 0.25); laserDaTorreta(c, 1, alvoX, alvoZ, 0.5); tocar.laserTiro(dist); }
+    }
+    if (c.t <= 0) {
+      if (foraDaArena) c.t = 1;                                  // o jogador saiu da arena: espera com a cabeça no lugar
+      else { c.estado = 'soltando'; c.t = 0.9; tocar.cabecaSolta(); soltarFaiscas(tmpV.set(c.pos.x, u.alturaPescoco, c.pos.z), 8, 0x7ffcf0, 4, 0.3); }
+    }
+  } else if (c.estado === 'soltando') {
+    corpoLigado = false; jato = 1;
+    h.position.y += (u.alturaCabeca + 1.5 - h.position.y) * Math.min(1, dt * 4); olhar(6);
+    if (c.t <= 0) { c.estado = 'voando'; c.rajadas = 0; destinoCabeca(c, A, alvoX, alvoZ); }
+  } else if (c.estado === 'voando') {
+    corpoLigado = false; jato = 1;
+    const ex = c.dest.x - h.position.x, ez = c.dest.z - h.position.z, ed = Math.hypot(ex, ez), vel = cd.velocidade * (e2 ? 1.25 : 1);
+    if (c.desvioT > 0) { c.desvioT -= dt; h.position.x += c.desvX * 15 * dt; h.position.z += c.desvZ * 15 * dt; h.rotation.z = c.desvX * 0.5; }
+    else if (ed > 0.8) { const p = Math.min(ed, vel * dt); h.position.x += ex / ed * p; h.position.z += ez / ed * p; }
+    else if (!foraDaArena) { c.estado = 'mirando'; c.t = e2 ? 0.78 : 0.98; c.salva = 0; tocar.laserMira(Math.hypot(alvoX - h.position.x, alvoZ - h.position.z)); }
+    dentro();
+    h.position.y += (3.1 + Math.sin(agora * 2.1) * 0.35 - h.position.y) * Math.min(1, dt * 3); olhar(7);
+  } else if (c.estado === 'mirando') {
+    // parada no ar: as linhas vermelhas mostram para onde ela vai atirar
+    corpoLigado = false; jato = 1; mirando = c.salva === 0; olhar(10);
+    h.position.y += (3.0 - h.position.y) * Math.min(1, dt * 3);
+    if (c.t <= 0) {
+      const dh = Math.hypot(alvoX - h.position.x, alvoZ - h.position.z);
+      laserDaTorreta(c, 0, alvoX, alvoZ, 0.25); laserDaTorreta(c, 1, alvoX, alvoZ, 0.5); tocar.laserTiro(dh);
+      c.salva++;
+      if (e2 && c.salva < 2) c.t = 0.34;                          // segunda etapa: duas salvas seguidas
+      else {
+        c.rajadas++;
+        if (c.rajadas >= 3) {
+          c.estado = 'cansada'; c.t = e2 ? 3.4 : 4.2; tocar.robo && tocar.robo();
+          if (jog.municao < 20 && !jog.noTanque) { criarDrop(h.position.x + (jog.pos.x - h.position.x) * 0.4, h.position.z + (jog.pos.z - h.position.z) * 0.4); aviso('Caiu munição!', 1.2, true); }
+          dica('A cabeça cansou! Atire agora, antes que ela volte para o corpo.', 4.5, 'cansada');
+        } else { c.estado = 'voando'; destinoCabeca(c, A, alvoX, alvoZ); }
+      }
+    }
+  } else if (c.estado === 'cansada') {
+    // jatos quentes: desce, balança e solta fumaça. É a hora de atirar.
+    corpoLigado = false; cansada = true; jato = 0.25 + Math.sin(agora * 30) * 0.15;
+    h.position.y += (1.55 + Math.sin(agora * 3.1) * 0.12 - h.position.y) * Math.min(1, dt * 2.2);
+    h.rotation.z = Math.sin(agora * 2.4) * 0.22; h.rotation.x += (0.12 - h.rotation.x) * Math.min(1, dt * 4); h.rotation.y += dt * 0.5;
+    if (Math.random() < dt * 9) mundo.soltarChama(h.position.x + (Math.random() - 0.5) * 0.8, h.position.y + 0.6, h.position.z + (Math.random() - 0.5) * 0.8, 1.5, 1.2, 'fumaca');
+    if (c.t <= 0) { c.estado = 'voltando'; tocar.robo && tocar.robo(); }
+  } else if (c.estado === 'voltando') {
+    corpoLigado = false; jato = 1;
+    const tx = c.pos.x, ty = c.pos.y + u.alturaCabeca, tz = c.pos.z;
+    const ex = tx - h.position.x, ey = ty - h.position.y, ez = tz - h.position.z, ed = Math.hypot(ex, ey, ez);
+    let dy = c.g.rotation.y - h.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    h.rotation.y += dy * Math.min(1, dt * 6); h.rotation.x *= 1 - Math.min(1, dt * 6); h.rotation.z *= 1 - Math.min(1, dt * 6);
+    if (ed > 0.35) { const p = Math.min(ed, 11 * dt); h.position.x += ex / ed * p; h.position.y += ey / ed * p; h.position.z += ez / ed * p; }
+    else {
+      encaixarCabeca(c); c.estado = 'andando'; c.t = e2 ? 2.7 : 3.4; tocar.cabecaEncaixa();
+      soltarFaiscas(tmpV.set(c.pos.x, u.alturaPescoco, c.pos.z), 8, 0x7ffcf0, 4, 0.3);
+    }
+  }
+
+  // onde o tiro acerta: com a cabeça solta, só ela vale (o corpo fica desligado)
+  const solta = !corpoLigado;
+  if (solta) { c.esf = c.esfSolta; const e = c.esfSolta[0]; e.dx = h.position.x - c.pos.x; e.dy = h.position.y - c.pos.y; e.dz = h.position.z - c.pos.z; }
+  else c.esf = c.esfJunto;
+  c.alvoV.copy(h.position);
+
+  // linhas de mira das torretas
+  for (let i = 0; i < 2; i++) {
+    const m = c.miras[i]; m.visible = mirando && c.g.visible;
+    if (!m.visible) continue;
+    h.updateMatrixWorld(true);
+    m.position.copy(hu.bocas[i]); h.localToWorld(m.position);
+    tmpV.set(alvoX, alturaAlvo - 0.5, alvoZ); m.lookAt(tmpV); m.scale.set(1, 1, m.position.distanceTo(tmpV));       // aponta para o peito, para a linha não tapar a visão
+    m.material.opacity = 0.45 + 0.3 * Math.abs(Math.sin(agora * 9));
+  }
+  // luzes: tela, olhos, ponta das torretas, jato e a faixa de luz do corpo
+  if (c.flash > 0) { c.flash -= dt; hu.telaMat.color.set(0xffffff); }
+  else if (cansada) hu.telaMat.color.setRGB(0.75 + Math.sin(agora * 17) * 0.15, 0.42, 0.12);
+  else hu.telaMat.color.set(e2 ? 0x58b6ff : 0x3fd8cf);
+  hu.olhoMat.color.set(mirando ? 0xff3a2a : cansada ? 0x6a4a2a : 0xeafffb);
+  hu.torreMat.color.set(mirando ? 0xff4a30 : 0x7a1a12);
+  hu.jatoMat.opacity += (jato * 0.9 - hu.jatoMat.opacity) * Math.min(1, dt * 8);
+  u.luzMat.color.set(corpoLigado ? 0x3df0e0 : 0x12403c);
+  // corpo: anda com a cabeça no lugar; sem ela, fica parado de braços caídos e o tronco inclinado
+  c.andar = (c.andar || 0) + passo * dt * 1.5;
+  const sw = passo > 0 ? Math.sin(c.andar * 2.2) * 0.5 : 0;
+  u.pernaE.rotation.x += (sw - u.pernaE.rotation.x) * Math.min(1, dt * 10); u.pernaD.rotation.x += (-sw - u.pernaD.rotation.x) * Math.min(1, dt * 10);
+  const cai = corpoLigado ? 0 : 0.16;
+  u.tronco.rotation.x += (-cai - u.tronco.rotation.x) * Math.min(1, dt * 4);
+  u.bracoE.rotation.x += ((corpoLigado ? -sw * 0.6 : 0.18) - u.bracoE.rotation.x) * Math.min(1, dt * 6);
+  u.bracoD.rotation.x += ((corpoLigado ? sw * 0.6 : 0.18) - u.bracoD.rotation.x) * Math.min(1, dt * 6);
+  if (!corpoLigado && Math.random() < dt * 5) soltarFaiscas(tmpV.set(c.pos.x, u.alturaPescoco + 0.1, c.pos.z), 1, 0x7ffcf0, 2, 0.14);
 }
 
 // Chefe da fase 2, Cameraman na Privada: voa rápido em volta do jogador, para, avisa (a lente pisca) e lança os dois
@@ -1302,7 +1506,12 @@ function logicaPrivada(c, dt, A, naArena, alvoX, alvoZ, dx, dz, dist) {
 function danoChefe(v, fonte) {
   const c = chefe;
   if (!c.ativo || c.estado === 'entrada' || c.estado === 'derrotado') return;
-  if (c.estado === 'tonto' || c.estado === 'esfriando') v *= 1.5;
+  if (c.estado === 'tonto' || c.estado === 'esfriando' || c.estado === 'cansada') v *= 1.5;
+  if (fase.chefeTipo === 'cabeca') {
+    if (c.estado === 'soltando' || c.estado === 'voltando') v *= 0.5;
+    // voando, a cabeça desvia de um tiro de vez em quando (o tiro seguinte já acerta)
+    if (c.estado === 'voando' && fonte !== 'aliado' && c.esquiva <= 0 && c.desvioT <= 0) { desviarCabeca(c); return; }
+  }
   if (fase.chefeTipo === 'caixaSom' && (c.estado === 'recuando' || c.estado === 'quebrando')) v *= 0.3;      // enquanto o braço quebra, ele fica blindado
   if (fonte === 'aliado') {
     const piso = c.max * BASE.aliadoChefeMinimo;
@@ -1313,6 +1522,7 @@ function danoChefe(v, fonte) {
   if (!c.fase2 && c.energia < c.max * 0.5) {
     c.fase2 = true;
     if (fase.chefeTipo === 'caixaSom') { c.estado = 'recuando'; c.t = 6; c.serie = 0; aviso('O braço dele está quebrando!', 2.2, true); }     // segunda etapa: o braço cai e vira um fio elétrico
+    else if (fase.chefeTipo === 'cabeca') aviso('A cabeça ficou mais rápida!', 1.8, true);          // segunda etapa: voa mais depressa e dá duas salvas
     else {
       aviso('Ele ficou mais rápido!', 1.8, true);
       fila.push({ x: D.arena.x - 10, z: D.arena.z - 12 }, { x: D.arena.x + 10, z: D.arena.z - 12 });
@@ -1707,7 +1917,7 @@ function atualizarAliado(dt) {
       a.espera = BASE.intervaloAliado * (0.85 + Math.random() * 0.3);
       tocar.escopeta(distJog);
       const boca = tmpV.set(a.pos.x - Math.sin(a.yaw) * 0.8, 0.99, a.pos.z - Math.cos(a.yaw) * 0.8);
-      const centro = alvo.tipo === 'chefe' ? tmpV2.set(alvo.pos.x, alvo.pos.y + alvo.meio, alvo.pos.z) : tmpV2.copy(alvo.pos);
+      const centro = alvo.tipo === 'chefe' ? (alvo.alvoV ? tmpV2.copy(alvo.alvoV) : tmpV2.set(alvo.pos.x, alvo.pos.y + alvo.meio, alvo.pos.z)) : tmpV2.copy(alvo.pos);
       for (let i = 0; i < 3; i++) traco(boca, new THREE.Vector3(centro.x + (Math.random() - 0.5) * 1.2, centro.y + (Math.random() - 0.5) * 1.2, centro.z + (Math.random() - 0.5) * 1.2), 0xffb060);
       a.clarao = 0.12;
       if (Math.random() < 0.75) causarDano(alvo, alvo.tipo === 'chefe' ? 5 : BASE.danoAliado, centro, 'aliado');
@@ -2122,6 +2332,7 @@ function atualizar(dt) {
   atualizarProjeteis(dt);
   atualizarTirosInimigos(dt);
   mundo.atualizar(dt, jog.pos, camera.position);
+  if (clima) clima.atualizar(dt, camera.position, ((jog.noTanque ? tanque.pos.z : jog.pos.z) - D.inicio.z) / (D.entradaArena.z - D.inicio.z), mundo);
   for (const t of tracos) if (t.vida > 0) { t.vida -= dt; t.l.material.opacity = t.vida / 0.07 * 0.9; if (t.vida <= 0) t.l.visible = false; }
   for (const f of faiscas) if (f.vida > 0) {
     f.vida -= dt; f.v.y -= 9 * dt; f.s.position.addScaledVector(f.v, dt); f.s.scale.setScalar(f.tam * Math.max(0.2, f.vida * 2));
@@ -2197,7 +2408,7 @@ instalar.iniciar({ movel, podeRecarregar: () => estado === 'menu' || estado === 
 // ganchos para teste automático (não interferem no jogo)
 window.__cm = {
   get estado() { return estado; }, jog, entrada,
-  get tanque() { return tanque; }, get aliado() { return aliado; }, get chefe() { return chefe; },
+  get tanque() { return tanque; }, get aliado() { return aliado; }, get chefe() { return chefe; }, get clima() { return clima; },
   get drones() { return drones; }, get mundo() { return mundo; }, get dados() { return dados; },
   get placar() { return placar; }, VM, camVM, ak, cenaVM, sincronizarRanking, desenharRanking, listaDoRanking, get tirosInimigos() { return tirosInimigos; }, get ondasSom() { return ondasSom; }, get fio() { return fio; }, get fila() { return fila; }, get mun() { return MUN; }, get fase() { return fase; }, contaDaFase, causarDano,
   comecarFase, pausar, retomar, danoJogador, renderer, camera, cena, sol, aplicarNivel,

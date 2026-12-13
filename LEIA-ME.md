@@ -1,4 +1,4 @@
-# Batalha na Floresta (versão 0.9.0, 12/12/2026)
+# Batalha na Floresta (versão 0.11.0, 12/12/2026)
 
 O jogo se chamava "Cameraman: Batalha na Floresta" até a versão 0.6.2. A pasta, o repositório e o endereço continuam `cameraman`,
 para não quebrar o aplicativo já instalado nos aparelhos.
@@ -21,8 +21,8 @@ Desenvolvido por Digital Press BR.
 | 1 | TV Man Roxo Menor | **Pronta e jogável** |
 | 2 | Cameraman na Privada | **Pronta e jogável** (trilho abandonado, robôs-serra) |
 | 3 | Caixa de Som Gigante | **Pronta e jogável** (mata das árvores velhas, soldados-robô a pé, atiradores atrás das árvores) |
-| 4 | TV Man de Cabeça Destacável | Planejada |
-| 5 | TV Man Espadachim | Planejada |
+| 4 | TV Man de Cabeça Destacável | **Pronta e jogável** (ponte do riacho, tempestade que vira sol, raio na árvore, jipes capotados) |
+| 5 | TV Man Espadachim | Planejada (o cenário de neve já está pronto) |
 | 6 | Gigante das Lanternas | Planejada |
 | 7 | TV Man Transformador | Planejada |
 | 8 | Titã Cameraman | Planejada |
@@ -87,6 +87,17 @@ F ou botão direito = golpe, E = tanque, P ou Esc = pausa.
   Jogar a mesma fase de novo deixa trocar a escolha daquela fase (não acumula duas vezes).
 - **Tanque:** a pé, os robôs tiram energia do jogador; dentro do tanque, tiram resistência do tanque. Tanque com resistência
   zerada desliga, o jogador desce e continua a pé.
+
+## O que mudou na versão 0.11.0
+
+- Fase 4, "Ponte do riacho", com 44 robôs e o chefe TV Man de Cabeça Destacável.
+- Clima (`js/clima.js`): a fase começa com chuva, a tempestade fecha o céu com relâmpagos ao longe e, depois da ponte, a chuva para e o sol aparece na arena. O relâmpago é um clarão único que apaga devagar, sem pisca-pisca. O chão fica mais escuro enquanto chove.
+- Raio: na fase 4, um raio cai na árvore da bifurcação no lugar da bola de fogo. Com a chuva, o fogo dura pouco. A árvore fecha um dos dois lados (sorteado) e o outro fica livre a pé e de tanque.
+- Ponte: o riacho corta o caminho e só dá para atravessar pela ponte de madeira, a pé ou de tanque.
+- Jipe capotado (`js/modelos4.js`), com os pneus para cima: é barreira para o jogador, o tanque, os soldados e os lasers inimigos. O jogador atira por cima dele; bala que bate na lataria solta faísca.
+- Chefe da fase 4: anda com a cabeça no corpo e dispara as duas torretas; depois a cabeça se solta, voa, desvia de um tiro de vez em quando e mira com duas linhas vermelhas antes de cada disparo. Depois de três rajadas ela cansa, desce e fica parada: é a hora de atirar. Na metade da energia fica mais rápida e dá duas salvas. Ao perder uma vida, o chefe continua com a energia que tinha e a cabeça volta para o corpo.
+- Neve (preparada para a fase 5): chão e árvores com neve, flocos caindo, capim ralo. Na neve nada pega fogo: o raio só derruba a árvore. As árvores continuam verdes por baixo da neve.
+- As fases 1, 2 e 3 não mudaram de dificuldade.
 
 ## O que mudou na versão 0.10.0
 
@@ -205,6 +216,8 @@ F ou botão direito = golpe, E = tanque, P ou Esc = pausa.
 - `js/modelos.js`: robôs, aliado e mãos (formas geométricas próprias)
 - `js/modelos2.js`: robô-serra, Cameraman na Privada e desentupidor (fase 2)
 - `js/modelos3.js`: soldado-robô, atirador, laser, Caixa de Som Gigante, onda de som e fio elétrico (fase 3)
+- `js/modelos4.js`: jipe capotado, raio, TV Man de Cabeça Destacável e linha de mira das torretas (fase 4)
+- `js/clima.js`: chuva, tempestade, relâmpago, sol saindo e neve
 - `js/realista.js`: tanque e AK-47
 - `js/texturas.js`: texturas feitas na hora (capim, terra, casca, folhas, camuflagem, aço, madeira)
 - `js/controles.js`: toque, teclado e mouse

@@ -4,6 +4,7 @@ import { mat, texturaBola } from './modelos.js';
 import { tex } from './texturas.js';
 import { tocar, fogo as somFogo } from './som.js';
 import { municaoDaFase } from './config.js';
+import { geoRaio, criarJipeCapotado } from './modelos4.js';
 
 const c = (x, z, r) => ({ t: 'c', ax: x, az: z, bx: x, bz: z, r });
 const s = (ax, az, bx, bz, r) => ({ t: 's', ax, az, bx, bz, r });
@@ -145,7 +146,68 @@ export const DESENHO_FASE3 = {
     { gatilhoZ: -176, n: 2, x: 0, z: -202, soldados: 2, atiradores: [11] },
   ],
 };
-export const DESENHOS = { 1: DESENHO_FASE1, 2: DESENHO_FASE2, 3: DESENHO_FASE3 };
+// Fase 4: estrada da ponte, debaixo de tempestade. Um riacho corta o caminho de lado a lado e só dá para passar pela
+// ponte de madeira (o tanque também passa). Depois da ponte, um raio derruba uma árvore e fecha um dos dois lados.
+// Jipes capotados no meio das clareiras servem de abrigo. No fim a chuva passa e o sol aparece na arena.
+export const DESENHO_FASE4 = {
+  formas: [
+    c(0, 0, 8), s(0, 0, 6, -30, 4.4), c(6, -38, 12),                                                 // 1ª clareira (jipe capotado)
+    s(6, -38, -6, -66, 4.4), c(-6, -72, 11),                                                         // clareira do tanque
+    s(-6, -72, 0, -93, 4.6), s(0, -93, 0, -117.5, 3.0), c(0, -121, 8),                                 // ponte sobre o riacho
+    s(0, -121, -14, -137, 4.6), s(-14, -137, -14, -161, 4.6), s(-14, -161, 0, -177, 4.6),            // lado esquerdo
+    s(0, -121, 14, -137, 4.6), s(14, -137, 14, -161, 4.6), s(14, -161, 0, -177, 4.6),                // lado direito
+    c(0, -177, 9), s(0, -177, 4, -197, 4.8), c(4, -204, 12),                                         // 3ª clareira (jipe capotado)
+    s(4, -204, 0, -228, 5), s(0, -228, 0, -236, 5), c(0, -254, 25),      // os trechos entram nas clareiras para o tanque não travar na emenda
+  ],
+  inicio: { x: 0, z: 3 },
+  tanque: { x: -12, z: -75, rumo: 0 },
+  checkpoints: [{ x: 0, z: 3 }, { x: 5, z: -27 }, { x: -4, z: -60 }, { x: 0, z: -92 }, { x: 0, z: -118 }, { x: 0, z: -175 }, { x: 3, z: -194 }],
+  entradaArena: { x: 0, z: -230 },
+  arena: { x: 0, z: -254, r: 25 },
+  riacho: {
+    corta: true, largura: 7.4,
+    pontos: [[-80, -97], [-40, -106], [-12, -103], [0, -103], [12, -103], [40, -99], [80, -106]],
+    ponte: { x: 0, z: -103, dx: 0, dz: 1, largura: 6.6, comp: 12 },
+  },
+  bifurcacao: {
+    tipo: 'raio', gatilhoZ: -106,
+    arvores: [
+      { x: -12.54, z: -126.98, ang: 0.718, ramo: 'esquerdo' },
+      { x: 12.54, z: -126.98, ang: Math.PI - 0.718, ramo: 'direito' },
+    ],
+  },
+  arvoresDecorativas: [{ x: -11, z: -190, ang: Math.PI, gatilhoZ: -178 }],
+  // árvores grossas (esconderijo dos atiradores): 0-2 na 1ª clareira, 3 e 4 na do tanque, 5 depois da ponte, 6 e 7 nos lados, 8-11 na 3ª
+  arvoresGrossas: [
+    { x: 13, z: -34 }, { x: 0, z: -33 }, { x: 11, z: -47 },
+    { x: -13, z: -67 }, { x: 1, z: -76 },
+    { x: -5, z: -124 },
+    { x: -17, z: -149 }, { x: 17, z: -149 },
+    { x: -4, z: -198 }, { x: 12, z: -197 }, { x: 10, z: -211 }, { x: -3, z: -209 },
+  ],
+  // jipes capotados (pneus para cima): não dá para atravessar e os tiros param neles
+  jipes: [{ x: 3, z: -43, ang: 0.6 }, { x: 8, z: -205, ang: -0.5 }, { x: -11, z: -247, ang: 1.1 }],
+  // pedras grandes na arena: abrigo contra os lasers da cabeça
+  pedras: [{ x: 11, z: -243 }, { x: -12, z: -264 }, { x: 12, z: -265 }, { x: 0, z: -240 }].map((p, i) => ({ ...p, r: 1.7 + (i % 3) * 0.15 })),
+  caixas: [
+    { tipo: 'ak', x: 2, z: -9 }, { tipo: 'ak', x: 10, z: -36 }, { tipo: 'ak', x: 0, z: -47 }, { tipo: 'canhao', x: -10, z: -68 },
+    { tipo: 'ak', x: -2, z: -79 }, { tipo: 'ak', x: 0, z: -91 }, { tipo: 'ak', x: 0, z: -117 }, { tipo: 'ak', x: -14, z: -142 }, { tipo: 'ak', x: 14, z: -142 },
+    { tipo: 'canhao', x: -13, z: -158 }, { tipo: 'canhao', x: 13, z: -158 }, { tipo: 'ak', x: 0, z: -176 }, { tipo: 'ak', x: 9, z: -198 },
+    { tipo: 'ak', x: 0, z: -207 }, { tipo: 'ak', x: 1, z: -222 },
+    { tipo: 'ak', x: -17, z: -248 }, { tipo: 'ak', x: 17, z: -250 }, { tipo: 'ak', x: -6, z: -272 }, { tipo: 'ak', x: 8, z: -236 },
+    { tipo: 'canhao', x: -15, z: -260 }, { tipo: 'canhao', x: 16, z: -262 },
+  ],
+  // em cada onda: "n" voadores, "soldados" a pé e os atiradores (número da árvore grossa em que cada um se esconde)
+  ondas: [
+    { gatilhoZ: -14, n: 1, x: 6, z: -40, soldados: 1, atiradores: [0] },
+    { gatilhoZ: -48, n: 2, x: -6, z: -74, soldados: 1, atiradores: [3] },
+    { gatilhoZ: -88, n: 1, x: 0, z: -122, soldados: 2, atiradores: [5] },
+    { gatilhoZ: -126, n: 2, x: 0, z: -150, soldados: 2, atiradores: [6, 7] },
+    { gatilhoZ: -168, n: 2, x: 4, z: -204, soldados: 2, atiradores: [8, 9] },
+    { gatilhoZ: -200, n: 2, x: 2, z: -220, soldados: 2, atiradores: [11] },
+  ],
+};
+export const DESENHOS = { 1: DESENHO_FASE1, 2: DESENHO_FASE2, 3: DESENHO_FASE3, 4: DESENHO_FASE4 };
 
 function pontoNoSegmento(px, pz, f, out) {
   const dx = f.bx - f.ax, dz = f.bz - f.az;
@@ -201,7 +263,7 @@ export function criarMundo(cena, fase, qualidade) {
   const cen = fase.cenario, mata = cen.mata || {};
   const mun = municaoDaFase(fase.numero);
   const mundo = {
-    formas: D.formas, obstaculos: [], caixas: [], arvoresFogo: [], bolas: [], chamas: [],
+    formas: D.formas, obstaculos: [], caixas: [], arvoresFogo: [], bolas: [], chamas: [], raios: [],
     desenho: D, arena: D.arena, objetos: new THREE.Group(),
   };
   cena.add(mundo.objetos);
@@ -260,15 +322,17 @@ export function criarMundo(cena, fase, qualidade) {
     const curva = new THREE.CatmullRomCurve3(P, false, 'catmullrom', 0.5).getPoints(36);
     for (let i = 0; i < curva.length - 1; i++) leito.push({ ax: curva[i].x, az: curva[i].z, bx: curva[i + 1].x, bz: curva[i + 1].z });
   }
+  // riacho que corta o caminho de lado a lado: o chão afunda também na estrada e só dá para atravessar pela ponte
+  const corta = !!(D.riacho && D.riacho.corta), margem = corta ? D.riacho.ponte.comp / 2 - 0.4 : 6.5;
   const distRiacho = (x, z) => { let m = Infinity; for (const t of leito) { pontoNoSegmento(x, z, t, _q); m = Math.min(m, Math.hypot(x - _q.x, z - _q.z)); } return m; };
   // distância até o terreno plano (caminho ou faixa do trilho)
   const distPlano = (x, z, d) => trilhos.length ? Math.min(d, distTrilho(x, z) - 1.7) : d;
   const alturaChao = (x, z, d) => {
     const dp = distPlano(x, z, d);
     let h = dp > 1.5 ? Math.min(2.5, (dp - 1.5) * 0.12) * (0.6 + 0.4 * Math.sin(x * 0.2 + z * 0.17)) : 0;
-    if (leito.length && d > 0.2) {
+    if (leito.length && (corta || d > 0.2)) {
       const dr = distRiacho(x, z);
-      if (dr < 6.5) { const k = THREE.MathUtils.smoothstep(6.5 - dr, 0, 4) * Math.min(1, (d - 0.2) / 1.6); h += (-0.85 - h) * k; }
+      if (dr < margem) { const k = THREE.MathUtils.smoothstep(margem - dr, 0, margem * 0.62) * (corta ? 1 : Math.min(1, (d - 0.2) / 1.6)); h += ((corta ? -1.2 : -0.85) - h) * k; }
     }
     return h;
   };
@@ -334,23 +398,25 @@ export function criarMundo(cena, fase, qualidade) {
   }
   chaoGeo.setAttribute('color', new THREE.BufferAttribute(cores, 3));
   chaoGeo.computeVertexNormals();
-  const tGrama = tex.grama(), tTerra = tex.terra();
+  const tGrama = cen.neve ? tex.neve() : tex.grama(), tTerra = cen.neve ? tex.nevePisada() : tex.terra();
   tGrama.repeat.set(W / 7, H / 7); tGrama.anisotropy = tTerra.anisotropy = qualidade.anisotropia;
   const mChao = new THREE.MeshLambertMaterial({ vertexColors: true, map: tGrama, color: cen.tomChao ?? 0xffffff });
   mChao.onBeforeCompile = sh => {
     sh.uniforms.mapaTerra = { value: tTerra };
-    sh.fragmentShader = 'uniform sampler2D mapaTerra;\n' + sh.fragmentShader
+    sh.uniforms.fatorLonge = { value: cen.neve ? new THREE.Vector2(0.8, 0.24) : new THREE.Vector2(0.62, 1.5) };
+    sh.fragmentShader = 'uniform sampler2D mapaTerra;\nuniform vec2 fatorLonge;\n' + sh.fragmentShader
       .replace('#include <color_fragment>', '')
       .replace('#include <map_fragment>', `
         vec4 corGrama = texture2D( map, vMapUv );
         vec4 corLonge = texture2D( map, vMapUv * 0.19 );                 // amostra grande: quebra a repetição do capim
-        corGrama.rgb *= 0.62 + corLonge.g * 1.5;
+        corGrama.rgb *= fatorLonge.x + corLonge.g * fatorLonge.y;
         vec4 corTerra = texture2D( mapaTerra, vMapUv * 1.6 );
         float caminho = smoothstep( 0.3, 0.7, vColor.r + ( corTerra.g - 0.4 ) * 0.6 );
         diffuseColor *= mix( corGrama, corTerra, caminho );
         diffuseColor.rgb *= vColor.g * ( 1.0 - vColor.b * 0.16 );`);
   };
-  mChao.customProgramCacheKey = () => 'chaoFloresta';
+  mChao.customProgramCacheKey = () => 'chaoFloresta2';
+  mundo.matChao = mChao;
   const chao = new THREE.Mesh(chaoGeo, mChao);
   chao.receiveShadow = true;
   mundo.objetos.add(chao);
@@ -366,7 +432,7 @@ export function criarMundo(cena, fase, qualidade) {
   const pertoDaQueda = (px, pz) => arvFogoDef.some(a => {
     pontoNoSegmento(px, pz, { ax: a.x, az: a.z, bx: a.bx, bz: a.bz }, _q);
     return Math.hypot(px - _q.x, pz - _q.z) < 2.6;
-  }) || (trilhos.length && distTrilho(px, pz) < 2.3) || (leito.length && distRiacho(px, pz) < 3.4)
+  }) || (trilhos.length && distTrilho(px, pz) < 2.3) || (leito.length && distRiacho(px, pz) < (corta ? margem + 0.8 : 3.4))
     || (D.vagao && Math.hypot(px - D.vagao.x, pz - D.vagao.z) < 5);
 
   // ---------------- árvores (instanciadas e separadas em faixas: o que está longe não é desenhado)
@@ -386,8 +452,9 @@ export function criarMundo(cena, fase, qualidade) {
   const tCasca = tex.casca();
   const mTronco = new THREE.MeshLambertMaterial({ map: tCasca });
   const mTroncoPinho = new THREE.MeshLambertMaterial({ map: tex.cascaPinho() });
-  const mPinho = new THREE.MeshLambertMaterial({ map: tex.pinheiroInteiro(), alphaTest: 0.42 });
-  const mCopa = new THREE.MeshLambertMaterial({ map: tex.copaInteira(), alphaTest: 0.42 });
+  const texPinho = cen.neve ? tex.pinheiroNeve() : tex.pinheiroInteiro(), texCopa = cen.neve ? tex.copaNeve() : tex.copaInteira();
+  const mPinho = new THREE.MeshLambertMaterial({ map: texPinho, alphaTest: 0.42 });
+  const mCopa = new THREE.MeshLambertMaterial({ map: texCopa, alphaTest: 0.42 });
   const gTroncoPinho = new THREE.CylinderGeometry(0.11, 0.3, 4.4, 8, 1, true); gTroncoPinho.translate(0, 2.2, 0);
   const gTroncoCopa = new THREE.CylinderGeometry(0.2, 0.36, 4.0, 8, 1, true); gTroncoCopa.translate(0, 2.0, 0);
   for (const g of [gTroncoPinho, gTroncoCopa]) { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * 1, u.getY(i) * 2.2); }
@@ -435,17 +502,18 @@ export function criarMundo(cena, fase, qualidade) {
     const mMoita = new THREE.MeshLambertMaterial({ map: tex.folhagem(), alphaTest: 0.4 });
     const capim = [], moitas = [], flores = [];
     let tent = 0;
-    while (capim.length < qualidade.grama && tent++ < qualidade.grama * 12) {
+    const qtdCapim = cen.neve ? Math.round(qualidade.grama * 0.28) : qualidade.grama;
+    while (capim.length < qtdCapim && tent++ < qtdCapim * 12) {
       const f = D.formas[(rnd() * D.formas.length) | 0], t = rnd(), a = rnd() * 6.28;
       const r = f.r - 1.1 + rnd() * 7.5;
       const px = f.ax + (f.bx - f.ax) * t + Math.cos(a) * r, pz = f.az + (f.bz - f.az) * t + Math.sin(a) * r;
       const d = mundo.distCaminho(px, pz);
       if (d < -0.9 || d > 6.5) continue;
-      if ((trilhos.length && distTrilho(px, pz) < 1.5) || (leito.length && distRiacho(px, pz) < 2.6)) continue;
+      if ((trilhos.length && distTrilho(px, pz) < 1.5) || (leito.length && distRiacho(px, pz) < (corta ? margem : 2.6))) continue;
       const y = alturaChao(px, pz, d);
       capim.push({ x: px, z: pz, y, h: 0.7 + rnd() * 1.1, cor: rnd() });
       if (d > 0.9 && rnd() < 0.085) moitas.push({ x: px + 0.6, z: pz - 0.4, y, h: 0.6 + rnd() * 0.7, cor: rnd() });
-      if (d > -0.4 && rnd() < 0.05) flores.push({ x: px + 0.3, z: pz + 0.3, y: y + 0.3, h: 0.8 + rnd() * 0.6, cor: rnd() });
+      if (!cen.neve && d > -0.4 && rnd() < 0.05) flores.push({ x: px + 0.3, z: pz + 0.3, y: y + 0.3, h: 0.8 + rnd() * 0.6, cor: rnd() });
     }
     const FG = 60, fg = new Map();
     for (const p of capim) { const k = Math.floor((30 - p.z) / FG); if (!fg.has(k)) fg.set(k, []); fg.get(k).push(p); }
@@ -504,14 +572,29 @@ export function criarMundo(cena, fase, qualidade) {
     });
   }
 
+  // ---------------- jipes capotados: barreira de verdade (ninguém atravessa) e abrigo contra os tiros
+  mundo.jipes = [];
+  for (const jp of D.jipes || []) {
+    const ang = jp.ang || 0, g = criarJipeCapotado();
+    g.position.set(jp.x, 0, jp.z); g.rotation.y = ang; mundo.objetos.add(g);
+    for (const zl of [-1.5, -0.15, 1.2]) {                        // três círculos ao longo do comprimento do jipe
+      const x = jp.x + Math.sin(ang) * zl, z = jp.z + Math.cos(ang) * zl;
+      mundo.obstaculos.push({ t: 'c', ax: x, az: z, bx: x, bz: z, r: 1.04, ativo: true, alt: 1.3 });
+      mundo.troncos.push({ x, z, r: 1.0, alt: 1.3, metal: true });
+    }
+    mundo.jipes.push({ x: jp.x, z: jp.z, ang, g });
+  }
+
   // ---------------- árvores que pegam fogo (pinheiros iguais aos outros, mas cada um com a sua cor para queimar)
+  // Na tempestade quem derruba a árvore é um raio (o fogo dura pouco, por causa da chuva); na neve nada pega fogo.
+  const porRaio = D.bifurcacao.tipo === 'raio' || !!cen.neve, semFogo = !!cen.neve;
   function criarArvoreFogo(a) {
     const g = new THREE.Group(); g.position.set(a.x, 0, a.z);
     const giro = new THREE.Group(); g.add(giro);      // gira para cair
     const tMat = new THREE.MeshLambertMaterial({ map: tex.cascaPinho() });
     const tronco = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.5, 7.4, 9, 1, true), tMat);
     tronco.position.y = 3.7;
-    const fMat = new THREE.MeshLambertMaterial({ map: tex.pinheiroInteiro(), alphaTest: 0.42, color: 0xffffff, emissive: 0x000000 });
+    const fMat = new THREE.MeshLambertMaterial({ map: texPinho, alphaTest: 0.42, color: 0xffffff, emissive: 0x000000 });
     const copa = new THREE.Mesh(planosCruzados(4, 6.2, 11.6, 1.2), fMat);
     tronco.castShadow = copa.castShadow = true;
     giro.add(tronco, copa);
@@ -538,6 +621,8 @@ export function criarMundo(cena, fase, qualidade) {
     a.estado = 'caida'; a.t = 60; a.rangeu = true;
     a.g.rotation.y = a.ang; a.giro.rotation.z = -(Math.PI / 2 - 0.05);
     a.obst.ativo = a.bloqueia;
+    a.semFogo = semFogo; a.fogoBreve = porRaio && !semFogo;
+    if (semFogo) return;                                          // na neve a árvore cai inteira, sem queimar
     a.fMat.color.set(0x24201c); a.fMat.emissive.set(0x000000); a.tMat.color.set(0x1c1612);
     a.marca.material.opacity = 0.55;
   }
@@ -558,6 +643,7 @@ export function criarMundo(cena, fase, qualidade) {
     brasa: new THREE.SpriteMaterial({ map: texBola, color: 0xffd060, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }),
     fumaca: new THREE.SpriteMaterial({ map: texBola, color: 0x55524e, depthWrite: false, transparent: true, opacity: 0.24 }),
     poeira: new THREE.SpriteMaterial({ map: texBola, color: 0xb59a78, depthWrite: false, transparent: true, opacity: 0.4 }),
+    neve: new THREE.SpriteMaterial({ map: texBola, color: 0xf2f6ff, depthWrite: false, transparent: true, opacity: 0.55 }),
   };
   const mBolaBrilho = new THREE.SpriteMaterial({ map: texBola, color: 0xff6a10, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false, toneMapped: false });
 
@@ -572,9 +658,9 @@ export function criarMundo(cena, fase, qualidade) {
     ch.s.material = mats[tipo]; ch.tipo = tipo;
     ch.ativa = true; ch.t = 0; ch.vida = vida; ch.tam = tam; ch.s.visible = true;
     ch.s.position.set(x, y, z);
-    ch.vy = tipo === 'fogo' ? 2.8 : tipo === 'brasa' ? 4 + Math.random() * 3 : tipo === 'poeira' ? 0.8 : 1.7;
-    ch.vx = tipo === 'brasa' || tipo === 'poeira' ? (Math.random() - 0.5) * 4 : (Math.random() - 0.5) * 0.5;
-    ch.vz = tipo === 'brasa' || tipo === 'poeira' ? (Math.random() - 0.5) * 4 : (Math.random() - 0.5) * 0.5;
+    ch.vy = tipo === 'fogo' ? 2.8 : tipo === 'brasa' ? 4 + Math.random() * 3 : tipo === 'poeira' || tipo === 'neve' ? 0.8 : 1.7;
+    ch.vx = tipo === 'brasa' || tipo === 'poeira' || tipo === 'neve' ? (Math.random() - 0.5) * 4 : (Math.random() - 0.5) * 0.5;
+    ch.vz = tipo === 'brasa' || tipo === 'poeira' || tipo === 'neve' ? (Math.random() - 0.5) * 4 : (Math.random() - 0.5) * 0.5;
   }
   mundo.soltarChama = soltarChama;
 
@@ -592,6 +678,23 @@ export function criarMundo(cena, fase, qualidade) {
     tocar.bolaFogo(2.3);
     if (mundo.aoLancarBola) mundo.aoLancarBola(arv);
   }
+
+  // raio: cai do céu direto na árvore. Um clarão só, que apaga em meio segundo (sem pisca-pisca).
+  function lancarRaio(arv, jog) {
+    const topo = new THREE.Vector3(arv.x, 9.5, arv.z);
+    const de = new THREE.Vector3(arv.x + (Math.random() - 0.5) * 34, 80, arv.z - 18 - Math.random() * 26);
+    const m = new THREE.Mesh(geoRaio(de, topo, 1 + (Math.random() * 900 | 0)), new THREE.MeshBasicMaterial({ color: 0xeef4ff, transparent: true, opacity: 1, fog: false, toneMapped: false, depthWrite: false }));
+    m.frustumCulled = false; m.renderOrder = 6; mundo.objetos.add(m);
+    const brilho = new THREE.Sprite(new THREE.SpriteMaterial({ map: texBola, color: 0xcfe0ff, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false, toneMapped: false }));
+    brilho.position.copy(topo); brilho.scale.setScalar(17); mundo.objetos.add(brilho);
+    mundo.raios.push({ m, brilho, t: 0 });
+    arv.estado = 'queimando'; arv.t = 0; arv.semFogo = semFogo; arv.fogoBreve = !semFogo;
+    const d = Math.hypot(arv.x - jog.x, arv.z - jog.z);
+    tocar.raio(d);
+    for (let n = 0; n < 12; n++) soltarChama(arv.x + (Math.random() - 0.5) * 3.4, 6 + Math.random() * 5, arv.z + (Math.random() - 0.5) * 3.4, 2.6, 0.9, semFogo ? (n % 2 ? 'neve' : 'poeira') : n % 3 ? 'fogo' : 'brasa');
+    if (mundo.aoCairRaio) mundo.aoCairRaio(arv, d);
+  }
+  const lancar = porRaio ? lancarRaio : lancarBola;
 
   // ---------------- caixotes de munição (cada um só pode ser pego uma vez por tentativa da fase)
   const texAK = tex.caixote('AK', '#e9c22e'), texCan = tex.caixote('CANHÃO', '#e2762f');
@@ -655,11 +758,11 @@ export function criarMundo(cena, fase, qualidade) {
   }
   // riacho e pontilhão de madeira
   if (D.riacho) {
-    const R = D.riacho, meia = R.largura / 2, pos = [], ind = [];
+    const R = D.riacho, meia = R.largura / 2, pos = [], ind = [], ya = corta ? -0.5 : -0.3, nT = corta ? 22 : 12;
     leito.forEach((t, i) => {
       const dx = t.bx - t.ax, dz = t.bz - t.az, L = Math.hypot(dx, dz) || 1, nx = -dz / L, nz = dx / L;
-      if (i === 0) pos.push(t.ax + nx * meia, -0.3, t.az + nz * meia, t.ax - nx * meia, -0.3, t.az - nz * meia);
-      pos.push(t.bx + nx * meia, -0.3, t.bz + nz * meia, t.bx - nx * meia, -0.3, t.bz - nz * meia);
+      if (i === 0) pos.push(t.ax + nx * meia, ya, t.az + nz * meia, t.ax - nx * meia, ya, t.az - nz * meia);
+      pos.push(t.bx + nx * meia, ya, t.bz + nz * meia, t.bx - nx * meia, ya, t.bz - nz * meia);
       const b = i * 2; ind.push(b, b + 2, b + 1, b + 1, b + 2, b + 3);
     });
     const ga = new THREE.BufferGeometry(); ga.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); ga.setIndex(ind); ga.computeVertexNormals();
@@ -668,14 +771,22 @@ export function criarMundo(cena, fase, qualidade) {
     const P = R.ponte, pl = Math.hypot(P.dx, P.dz), g = new THREE.Group();
     g.position.set(P.x, 0, P.z); g.rotation.y = Math.atan2(P.dx / pl, P.dz / pl);
     const mTab = new THREE.MeshLambertMaterial({ map: tex.madeira(), color: 0xb89a74 });
-    for (let i = 0; i < 12; i++) {                              // tábuas do piso, uma a uma, um pouco tortas
-      const tb = new THREE.Mesh(new THREE.BoxGeometry(P.largura, 0.1, P.comp / 12 - 0.04), mTab);
-      tb.position.set(0, 0.06 + (i % 3) * 0.008, -P.comp / 2 + (i + 0.5) * P.comp / 12); tb.rotation.y = ((i * 7) % 5 - 2) * 0.006; tb.receiveShadow = true; g.add(tb);
+    for (let i = 0; i < nT; i++) {                              // tábuas do piso, uma a uma, um pouco tortas
+      const tb = new THREE.Mesh(new THREE.BoxGeometry(P.largura, 0.1, P.comp / nT - 0.04), mTab);
+      tb.position.set(0, 0.06 + (i % 3) * 0.008, -P.comp / 2 + (i + 0.5) * P.comp / nT); tb.rotation.y = ((i * 7) % 5 - 2) * 0.006; tb.receiveShadow = true; g.add(tb);
     }
     for (const lado of [-1, 1]) {                               // corrimão dos dois lados
       const x = lado * (P.largura / 2 - 0.12);
       for (let i = 0; i < 4; i++) { const po = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.15, 0.16), mTab); po.position.set(x, 0.6, -P.comp / 2 + 0.3 + i * (P.comp - 0.6) / 3); po.castShadow = true; g.add(po); }
       for (const y of [0.62, 1.1]) { const vg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, P.comp), mTab); vg.position.set(x, y, 0); vg.castShadow = true; g.add(vg); }
+    }
+    if (corta) {                                                // ponte de verdade sobre a água: vigas por baixo e pilares fincados no leito
+      const mVig = new THREE.MeshLambertMaterial({ map: tex.madeira(), color: 0x6f5b45 });
+      for (const x of [-P.largura / 2 + 0.3, 0, P.largura / 2 - 0.3]) { const v = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.32, P.comp + 0.6), mVig); v.position.set(x, -0.16, 0); g.add(v); }
+      for (const z of [-P.comp * 0.24, P.comp * 0.24]) {
+        for (const x of [-P.largura / 2 + 0.3, P.largura / 2 - 0.3]) { const pl = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.25, 1.6, 8), mVig); pl.position.set(x, -0.95, z); g.add(pl); }
+        const tr = new THREE.Mesh(new THREE.BoxGeometry(P.largura - 0.2, 0.2, 0.2), mVig); tr.position.set(0, -0.42, z); g.add(tr);
+      }
     }
     mundo.objetos.add(g);
   }
@@ -697,8 +808,14 @@ export function criarMundo(cena, fase, qualidade) {
     if (cam) ceu.position.set(cam.x, 0, cam.z);
     const dist = a => Math.hypot(a.x - jog.x, a.z - jog.z);
     // dispara as bolas de fogo quando o jogador passa do ponto (sempre longe dele)
-    if (!mundo.bifDisparada && jog.z < D.bifurcacao.gatilhoZ) { mundo.bifDisparada = true; lancarBola(mundo.ramoFechado); }
-    for (const a of mundo.arvoresFogo) if (!a.bloqueia && a.estado === 'em pe' && jog.z < a.gatilhoZ) lancarBola(a);
+    if (!mundo.bifDisparada && jog.z < D.bifurcacao.gatilhoZ) { mundo.bifDisparada = true; lancar(mundo.ramoFechado, jog); }
+    for (const a of mundo.arvoresFogo) if (!a.bloqueia && a.estado === 'em pe' && jog.z < a.gatilhoZ) lancar(a, jog);
+    for (let i = mundo.raios.length - 1; i >= 0; i--) {            // o raio aparece inteiro e apaga devagar
+      const r = mundo.raios[i]; r.t += dt;
+      const k = Math.max(0, 1 - r.t / 0.55);
+      r.m.material.opacity = k; r.brilho.material.opacity = k * k;
+      if (k <= 0) { mundo.objetos.remove(r.m, r.brilho); r.m.geometry.dispose(); mundo.raios.splice(i, 1); }
+    }
 
     let luzX = 0, luzY = -50, luzZ = 0, luzF = 0, somF = 0;
     for (let i = mundo.bolas.length - 1; i >= 0; i--) {
@@ -721,7 +838,13 @@ export function criarMundo(cena, fase, qualidade) {
       if (a.estado === 'em pe' || a.estado === 'mirada') continue;
       a.t += dt;
       const d = dist(a), perto = 1 / (1 + d / 16);
-      if (a.estado === 'queimando') {
+      if (a.estado === 'queimando' && a.semFogo) {
+        // na neve: o raio racha o tronco, sobe um pouco de fumaça e a árvore cai sem pegar fogo
+        if (Math.random() < dt * 7) soltarChama(a.x + (Math.random() - 0.5) * 2, 7 + Math.random() * 4, a.z + (Math.random() - 0.5) * 2, 2.4, 1.6, 'fumaca');
+        if (Math.random() < dt * 9) soltarChama(a.x + (Math.random() - 0.5) * 4, 4 + Math.random() * 6, a.z + (Math.random() - 0.5) * 4, 1.2, 1.2, 'neve');
+        if (!a.rangeu && a.t > 0.3) { a.rangeu = true; tocar.arvoreRangendo(d); }
+        if (a.t > 1.6) { a.estado = 'caindo'; a.t = 0; }
+      } else if (a.estado === 'queimando') {
         const pisca = 0.65 + Math.sin(a.t * 19) * 0.2 + Math.random() * 0.1;
         a.fMat.emissive.setRGB(pisca, pisca * 0.34, 0.02);
         a.fMat.color.lerp(cor.set(0x6a4420), dt * 0.5);
@@ -730,25 +853,27 @@ export function criarMundo(cena, fase, qualidade) {
         if (Math.random() < dt * 5) soltarChama(a.x, 12, a.z, 3.5, 2.2, 'fumaca');
         luzX = a.x; luzY = 8; luzZ = a.z; luzF = Math.max(luzF, 4 + pisca * 2); somF = Math.max(somF, perto);
         if (!a.rangeu && a.t > 1.5) { a.rangeu = true; tocar.arvoreRangendo(d); }
-        if (a.t > 2.8) { a.estado = 'caindo'; a.t = 0; }
+        if (a.t > (a.fogoBreve ? 2.0 : 2.8)) { a.estado = 'caindo'; a.t = 0; }
       } else if (a.estado === 'caindo') {
         const k = Math.min(1, a.t / 1.4);
         const ang = (k * k) * (Math.PI / 2 - 0.05);
         a.g.rotation.y = a.ang;
         a.giro.rotation.z = -ang;
-        a.fMat.emissive.setRGB(0.55, 0.17, 0);
         const topo = Math.sin(ang) * 9, alt = Math.cos(ang) * 9;
-        if (Math.random() < dt * 16) soltarChama(a.x + Math.cos(a.ang) * topo, alt + 0.5, a.z - Math.sin(a.ang) * topo, 2.4, 0.7, 'fogo');
-        luzX = a.x + Math.cos(a.ang) * topo * 0.7; luzY = alt * 0.6 + 2; luzZ = a.z - Math.sin(a.ang) * topo * 0.7; luzF = Math.max(luzF, 4); somF = Math.max(somF, perto);
+        if (!a.semFogo) {
+          a.fMat.emissive.setRGB(0.55, 0.17, 0);
+          if (Math.random() < dt * 16) soltarChama(a.x + Math.cos(a.ang) * topo, alt + 0.5, a.z - Math.sin(a.ang) * topo, 2.4, 0.7, 'fogo');
+          luzX = a.x + Math.cos(a.ang) * topo * 0.7; luzY = alt * 0.6 + 2; luzZ = a.z - Math.sin(a.ang) * topo * 0.7; luzF = Math.max(luzF, 4); somF = Math.max(somF, perto);
+        }
         if (k > 0.55 && a.bloqueia) a.obst.ativo = true;
         if (k >= 1) {
           a.estado = 'caida'; a.t = 0; a.obst.ativo = a.bloqueia;
           tocar.arvoreCaiu(d);
-          for (let n = 0; n < 12; n++) { const u = Math.random() * 12; soltarChama(a.x + Math.cos(a.ang) * u, 0.5, a.z - Math.sin(a.ang) * u, 3, 1.3, n % 2 ? 'poeira' : 'brasa'); }
+          for (let n = 0; n < 12; n++) { const u = Math.random() * 12; soltarChama(a.x + Math.cos(a.ang) * u, 0.5, a.z - Math.sin(a.ang) * u, 3, 1.3, a.semFogo ? 'neve' : n % 2 ? 'poeira' : 'brasa'); }
           if (mundo.aoCairArvore) mundo.aoCairArvore(a, d);
         }
-      } else if (a.estado === 'caida' && a.t < 60) {
-        const k = Math.min(1, a.t / 12);              // fogo vai diminuindo em 12 s e vira brasa
+      } else if (a.estado === 'caida' && a.t < 60 && !a.semFogo) {
+        const k = Math.min(1, a.t / (a.fogoBreve ? 4.5 : 12));   // o fogo diminui e vira brasa (na chuva apaga bem mais depressa)
         a.fMat.color.lerp(cor.set(0x24201c), dt * 0.6);
         a.fMat.emissive.setRGB(0.42 * (1 - k), 0.12 * (1 - k), 0);
         a.tMat.color.lerp(cor.set(0x1c1612), dt * 0.6);

@@ -3,7 +3,7 @@
 // "implementada: false" = fase planejada, ainda em construção.
 // "referencia" = imagem de consulta em Jogos\cameraman-referencias (fora do jogo; ver docs/referencias-visuais.md).
 
-export const VERSAO = '0.10.0';
+export const VERSAO = '0.11.0';
 
 export const BASE = {
   energiaJogador: 100,
@@ -134,17 +134,54 @@ export const FASES = [
     tempoAlvo: 660, estrelas: [5600, 7800],
   },
   {
-    numero: 4, referencia: null, implementada: false,
+    numero: 4, referencia: null, implementada: true,
     chefe: 'TV Man de Cabeça Destacável',
-    resumo: 'A cabeça voa sozinha, desvia de alguns tiros e tem duas torretas de laser.',
-    cenario: { ceu: 0x93aec8, nevoa: 0x96ad8e, chao: 0x506a31, caminho: 0x7c6043 },
-    inimigos: { energia: 38, velocidade: 5.8, dano: 11, maxSimultaneos: 6 },
+    resumo: 'A cabeça dele sai do corpo e voa. Ela desvia de alguns tiros e atira laser pelas duas torretas. Fique atrás de uma pedra ou do jipe e atire quando ela cansar.',
+    lugar: 'Ponte do riacho',
+    // tempestade: céu fechado, chuva e raios. Depois da ponte a chuva vai parando e o sol aparece na arena.
+    cenario: {
+      ceu: 0xf0c9a0, nevoa: 0xd8c3a8, chao: 0x506a31, caminho: 0x7c6043,
+      ceuFoto: { horizonte: 0xe3cdb4, tom: 0xffe2c2 },
+      luz: { sol: 0xffd9a6, forca: 2.75, hemiCeu: 0xfde6c8, hemiChao: 0x46502f, hemiForca: 1.05, giro: 0.6, exposicao: 1.1, nevoaPerto: 26, nevoaLonge: 98 },
+      mata: { pinho: 0.5, tom: [0.84, 0.98, 0.78], capim: [0.82, 1.0, 0.72] },
+      tomChao: 0xc9d4b6,
+      clima: {
+        tipo: 'tempestade',
+        fechado: { sol: 0x9aa7ba, forca: 1.15, hemiCeu: 0x9aa8ba, hemiChao: 0x46524a, hemiForca: 1.45, exposicao: 1.08, nevoaPerto: 12, nevoaLonge: 60, nevoa: 0x6c7982, ceu: 0x3d454e },
+        // p = quanto da fase já foi andado (0 no começo, 1 na entrada da arena)
+        etapas: [
+          { p: 0, chuva: 0.55, escuro: 0.8, raios: 0.4 }, { p: 0.2, chuva: 1, escuro: 1, raios: 1 }, { p: 0.66, chuva: 1, escuro: 1, raios: 1 },
+          { p: 0.82, chuva: 0.4, escuro: 0.5, raios: 0 }, { p: 0.97, chuva: 0, escuro: 0, raios: 0 },
+        ],
+      },
+    },
+    // voadores dos dois tipos, soldados-robô a pé e atiradores atrás das árvores grossas (mais fortes que na fase 3)
+    inimigos: { tipo: 'misto', energia: 38, velocidade: 5.8, dano: 11, maxSimultaneos: 6 },
+    soldado: { energia: 52, velocidade: 3.3, dano: 8, velocidadeTiro: 15.5, tiros: 2 },
+    atirador: { energia: 46, dano: 10, velocidadeTiro: 17.5, giro: 1.1, pausa: 3.0 },
+    chefeTipo: 'cabeca',
+    chefeDados: { energia: 1900, dano: 12, velocidadeTiro: 17, velocidade: 7.5 },
+    tempoAlvo: 720, estrelas: [7300, 9600],
   },
   {
     numero: 5, referencia: 'fase-05-tv-man-espadachim.webp', implementada: false,
     chefe: 'TV Man Espadachim',
     resumo: 'Tem dois emissores de laser e uma espada grande. Ataca girando e rebate os tiros quando se defende.',
-    cenario: { ceu: 0xc9a98a, nevoa: 0xb3a68a, chao: 0x5a6a30, caminho: 0x86684a },
+    lugar: 'Floresta nevada',
+    // floresta coberta de neve (cenário já pronto; a fase ainda está em construção). Na neve nada pega fogo:
+    // o raio só derruba a árvore. As árvores continuam verdes por baixo da neve.
+    cenario: {
+      ceu: 0xbfd0e2, nevoa: 0xdde6f0, chao: 0xe8eef6, caminho: 0xb9bec6, neve: true,
+      ceuFoto: { horizonte: 0xdfe7f0, tom: 0xe6eef8 },
+      luz: { sol: 0xf4f7ff, forca: 2.3, hemiCeu: 0xe4eeff, hemiChao: 0x9aa6b8, hemiForca: 1.2, giro: -0.4, exposicao: 1.0, nevoaPerto: 22, nevoaLonge: 90 },
+      mata: { pinho: 0.9, tom: [1.0, 1.04, 1.06], capim: [1.2, 1.25, 1.4] },
+      tomChao: 0xffffff,
+      clima: {
+        tipo: 'neve',
+        fechado: { sol: 0xcfd8e6, forca: 1.5, hemiCeu: 0xd4deee, hemiChao: 0x8e9aac, hemiForca: 1.15, exposicao: 0.98, nevoaPerto: 14, nevoaLonge: 70, nevoa: 0xcdd6e2, ceu: 0xb4bfce },
+        etapas: [{ p: 0, chuva: 0.7, escuro: 0.6, raios: 0 }, { p: 0.5, chuva: 1, escuro: 0.9, raios: 0 }, { p: 1, chuva: 0.5, escuro: 0.5, raios: 0 }],
+      },
+    },
     inimigos: { energia: 40, velocidade: 6.0, dano: 12, maxSimultaneos: 6 },
   },
   {
