@@ -252,6 +252,38 @@ export const tocar = {
     tom({ f1: 520, f2: 240, dur: 0.9, vol: 0.08, tipo: 'sine', inicio: 0.1 });
     ruido({ dur: 0.5, f: 900, f2: 350, q: 1.2, vol: 0.16, inicio: 0.9 });
   },
+  // soldado mirando (bipe curto) e o tiro de laser dele
+  laserMira(d = 0) { const v = longe(d); tom({ f1: 1500, f2: 1900, dur: 0.09, vol: 0.1 * v, tipo: 'square' }); tom({ f1: 1900, f2: 2300, dur: 0.09, vol: 0.1 * v, tipo: 'square', inicio: 0.13 }); },
+  laserTiro(d = 0) {
+    const v = longe(d);
+    tom({ f1: 2400, f2: 420, dur: 0.2, vol: 0.2 * v, tipo: 'sawtooth' });
+    ruido({ dur: 0.12, f: 2600, f2: 900, q: 1.4, vol: 0.16 * v });
+  },
+  // bala batendo no tronco da árvore
+  madeira(d = 0) { const v = longe(d); tom({ f1: 520, f2: 210, dur: 0.07, vol: 0.2 * v, tipo: 'triangle', dist: true }); ruido({ dur: 0.05, f: 1500, q: 1.2, vol: 0.16 * v }); },
+  // Caixa de Som Gigante: os falantes carregando e a onda de som saindo
+  ondaAviso() {
+    tom({ f1: 260, f2: 620, dur: 0.85, vol: 0.14, tipo: 'sawtooth', dist: true });
+    ruido({ dur: 0.85, f: 500, f2: 1900, q: 1.2, vol: 0.12 });
+  },
+  ondaSonora() {
+    tom({ f1: 520, f2: 130, dur: 0.75, vol: 0.34, tipo: 'sawtooth', dist: true, ecoQtd: 0.3 });
+    tom({ f1: 780, f2: 200, dur: 0.55, vol: 0.16, tipo: 'square' });
+    ruido({ dur: 0.9, f: 1400, f2: 380, q: 0.7, vol: 0.3, ecoQtd: 0.3 });
+  },
+  pisada(d = 0) { const v = longe(d); tom({ f1: 300, f2: 110, dur: 0.16, vol: 0.34 * v, tipo: 'sine', dist: true }); ruido({ dur: 0.18, f: 520, f2: 260, q: 0.8, vol: 0.26 * v }); },
+  // braço de metal caindo no chão
+  bracoCai() {
+    tom({ f1: 900, f2: 300, dur: 0.5, vol: 0.2, tipo: 'square', ecoQtd: 0.3 });
+    tom({ f1: 1330, f2: 610, dur: 0.6, vol: 0.14, tipo: 'triangle', ecoQtd: 0.3 });
+    ruido({ dur: 0.45, f: 900, f2: 300, q: 0.7, vol: 0.4, ecoQtd: 0.3 });
+  },
+  // choque do fio elétrico
+  choque(d = 0) {
+    const v = longe(d);
+    for (let i = 0; i < 4; i++) { ruido({ dur: 0.07, f: 2400 + i * 300, q: 2.2, vol: 0.26 * v, inicio: i * 0.08 }); tom({ f1: 620, f2: 600, dur: 0.06, vol: 0.14 * v, tipo: 'square', dist: true, inicio: i * 0.08 }); }
+  },
+  zumbidoFio(d = 0) { const v = longe(d); ruido({ dur: 0.12, f: 2800, q: 3, vol: 0.09 * v }); tom({ f1: 480, f2: 470, dur: 0.12, vol: 0.05 * v, tipo: 'square', dist: true }); },
   // pontos somando na tela de resultado
   ponto(i = 0) { tom({ f1: 700 + i * 90, f2: 760 + i * 90, dur: 0.09, vol: 0.14, tipo: 'triangle' }); },
   recorde() {

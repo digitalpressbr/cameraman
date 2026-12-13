@@ -20,7 +20,7 @@ Desenvolvido por Digital Press BR.
 |---|---|---|
 | 1 | TV Man Roxo Menor | **Pronta e jogável** |
 | 2 | Cameraman na Privada | **Pronta e jogável** (trilho abandonado, robôs-serra) |
-| 3 | Caixa de Som Gigante | Planejada |
+| 3 | Caixa de Som Gigante | **Pronta e jogável** (mata das árvores velhas, soldados-robô a pé, atiradores atrás das árvores) |
 | 4 | TV Man de Cabeça Destacável | Planejada |
 | 5 | TV Man Espadachim | Planejada |
 | 6 | Gigante das Lanternas | Planejada |
@@ -30,7 +30,8 @@ Desenvolvido por Digital Press BR.
 | 10 | Titã Speakerman | Planejada (mensagem final já configurada) |
 
 A configuração das dez fases está em `js/config.js` (campo `implementada`).
-Ao vencer a fase 2 e escolher a melhoria, o jogo avisa que a fase 3 está em construção e oferece repetir a fase.
+Ao vencer a fase 3 e escolher a melhoria, o jogo avisa que a fase 4 está em construção e oferece repetir a fase.
+Cada jogador tem a sua sequência: só entra numa fase quem venceu a anterior com o próprio nome.
 Cada fase tem o seu desenho de caminhos em `js/mundo.js` (`DESENHOS`), a sua luz, o seu robô pequeno e o seu chefe.
 
 ## Como abrir
@@ -86,6 +87,23 @@ F ou botão direito = golpe, E = tanque, P ou Esc = pausa.
   Jogar a mesma fase de novo deixa trocar a escolha daquela fase (não acumula duas vezes).
 - **Tanque:** a pé, os robôs tiram energia do jogador; dentro do tanque, tiram resistência do tanque. Tanque com resistência
   zerada desliga, o jogador desce e continua a pé.
+
+## O que mudou na versão 0.10.0
+
+- Fase 3 pronta: "Mata das árvores velhas", manhã nublada, três clareiras com árvores grossas, bifurcação e arena.
+- Inimigos de corpo inteiro (`js/modelos3.js`), além dos voadores das fases 1 e 2, que agora se alternam:
+  - soldado-robô: vem andando pelo caminho, para, mira (uma linha vermelha avisa) e dispara 2 lasers lentos;
+  - atirador: fica atrás de uma árvore grossa, sempre do lado oposto ao do jogador. O tronco segura os tiros da AK e do canhão.
+    Para acertar, o jogador dá a volta na árvore (o robô gira mais devagar) ou espera ele sair para atirar.
+- Pontos: soldado 150, atirador 200 (voador continua 100).
+- Chefe Caixa de Som Gigante (1.400 de energia):
+  - solta ondas de som pelo chão, um anel com duas aberturas. Quem está na abertura ou atrás de uma pedra não leva dano.
+    Antes de cada onda, uma prévia parada em volta dele mostra de que lado ficam as aberturas;
+  - depois de duas rajadas os falantes esquentam e ele para (dano x1,5);
+  - com 50% de energia começa a segunda etapa: o braço cai e o cabo vira um fio elétrico no meio da arena, com passagem pelos dois lados.
+    Pisar no fio tira 8 de energia. Se o tanque encostar, ele desliga e o jogador desce para seguir com a AK-47;
+  - regra ao reaparecer: o braço e o fio continuam no chão, o chefe fica com a energia que já perdeu e o tanque volta ligado na entrada da arena.
+- Sequência de fases por jogador: `comecarFase` não deixa entrar em fase que aquele jogador ainda não liberou.
 
 ## O que mudou na versão 0.9.0
 
@@ -186,6 +204,7 @@ F ou botão direito = golpe, E = tanque, P ou Esc = pausa.
 - `js/mundo.js`: floresta, caminhos, colisão, árvores que pegam fogo, caixas
 - `js/modelos.js`: robôs, aliado e mãos (formas geométricas próprias)
 - `js/modelos2.js`: robô-serra, Cameraman na Privada e desentupidor (fase 2)
+- `js/modelos3.js`: soldado-robô, atirador, laser, Caixa de Som Gigante, onda de som e fio elétrico (fase 3)
 - `js/realista.js`: tanque e AK-47
 - `js/texturas.js`: texturas feitas na hora (capim, terra, casca, folhas, camuflagem, aço, madeira)
 - `js/controles.js`: toque, teclado e mouse

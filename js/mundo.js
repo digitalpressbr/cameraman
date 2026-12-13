@@ -93,7 +93,59 @@ export const DESENHO_FASE2 = {
   vagao: noTrilho(105.5),
   riacho: { pontos: [[-58, -168], [-22, -173.5], [5.16, -175.5], [32, -172.5], [66, -178]], largura: 4.6, ponte: { x: 5.16, z: -175.5, dx: -10, dz: -32, largura: 8.5, comp: 7 } },
 };
-export const DESENHOS = { 1: DESENHO_FASE1, 2: DESENHO_FASE2 };
+
+// Desenho da fase 3: mata fechada com três clareiras de árvores velhas e grossas. As árvores grossas ficam DENTRO
+// do caminho: dá para dar a volta nelas, e é atrás delas que os atiradores se escondem.
+export const DESENHO_FASE3 = {
+  formas: [
+    c(0, 0, 8), s(0, 0, -8, -26, 4.2), c(-8, -34, 13),                                               // 1ª clareira
+    s(-8, -34, 8, -62, 4.4), c(8, -68, 12),                                                          // 2ª clareira (tanque)
+    s(8, -68, 4, -96, 4.6), c(4, -96, 8),
+    s(4, -96, -10, -112, 4.6), s(-10, -112, -10, -136, 4.6), s(-10, -136, 4, -152, 4.6),             // ramo esquerdo
+    s(4, -96, 18, -112, 4.6), s(18, -112, 18, -136, 4.6), s(18, -136, 4, -152, 4.6),                 // ramo direito
+    c(4, -152, 9), s(4, -152, -2, -176, 4.8), c(-2, -182, 13),                                       // 3ª clareira
+    s(-2, -182, 0, -208, 5), c(0, -234, 25),
+  ],
+  inicio: { x: 0, z: 3 },
+  tanque: { x: 14, z: -71, rumo: 0 },
+  checkpoints: [{ x: 0, z: 3 }, { x: -7, z: -23 }, { x: 7, z: -58 }, { x: 4, z: -93 }, { x: 4, z: -150 }, { x: -1, z: -168 }],
+  entradaArena: { x: 0, z: -210 },
+  arena: { x: 0, z: -234, r: 25 },
+  bifurcacao: {
+    gatilhoZ: -80,
+    arvores: [
+      { x: -8.54, z: -101.98, ang: 0.718, ramo: 'esquerdo' },
+      { x: 16.54, z: -101.98, ang: Math.PI - 0.718, ramo: 'direito' },
+    ],
+  },
+  arvoresDecorativas: [{ x: 14, z: -166, ang: 0, gatilhoZ: -154 }],
+  // árvores grossas (esconderijo dos atiradores): 0-2 na 1ª clareira, 3-5 na 2ª, 6 e 7 nos ramos, 8-11 na 3ª
+  arvoresGrossas: [
+    { x: -15, z: -33 }, { x: -12, z: -42 }, { x: -1.5, z: -31 },
+    { x: 0, z: -66 }, { x: 1.5, z: -76 }, { x: 15, z: -61 },
+    { x: -13, z: -124 }, { x: 21, z: -124 },
+    { x: -10, z: -178 }, { x: 6, z: -183 }, { x: -8.5, z: -189 }, { x: 5.5, z: -192 },
+  ],
+  // pedras grandes na arena: dá para se abrigar da onda de som atrás delas
+  pedras: [{ x: -11, z: -224 }, { x: 12, z: -226 }, { x: -13, z: -243 }, { x: 11, z: -246 }, { x: 0, z: -221 }].map((p, i) => ({ ...p, r: 1.7 + (i % 3) * 0.15 })),
+  caixas: [
+    { tipo: 'ak', x: 2, z: -8 }, { tipo: 'ak', x: -4, z: -40 }, { tipo: 'ak', x: -14, z: -27 }, { tipo: 'canhao', x: 12, z: -64 },
+    { tipo: 'ak', x: 5, z: -72 }, { tipo: 'ak', x: 5, z: -90 }, { tipo: 'ak', x: -10, z: -118 }, { tipo: 'ak', x: 18, z: -118 },
+    { tipo: 'canhao', x: -9, z: -134 }, { tipo: 'canhao', x: 17, z: -134 }, { tipo: 'ak', x: 4, z: -150 }, { tipo: 'ak', x: -4, z: -176 },
+    { tipo: 'ak', x: 2, z: -190 }, { tipo: 'ak', x: -1, z: -204 },
+    { tipo: 'ak', x: -17, z: -228 }, { tipo: 'ak', x: 17, z: -230 }, { tipo: 'ak', x: -6, z: -252 }, { tipo: 'ak', x: 8, z: -216 },
+    { tipo: 'canhao', x: -15, z: -240 }, { tipo: 'canhao', x: 16, z: -242 },
+  ],
+  // em cada onda: "n" voadores, "soldados" a pé e os atiradores (número da árvore grossa em que cada um se esconde)
+  ondas: [
+    { gatilhoZ: -12, n: 1, x: -8, z: -36, soldados: 1, atiradores: [0] },
+    { gatilhoZ: -46, n: 2, x: 8, z: -70, soldados: 1, atiradores: [3, 5] },
+    { gatilhoZ: -86, n: 2, x: 4, z: -122, soldados: 2, atiradores: [6, 7] },
+    { gatilhoZ: -140, n: 2, x: -2, z: -180, soldados: 2, atiradores: [8, 9] },
+    { gatilhoZ: -176, n: 2, x: 0, z: -202, soldados: 2, atiradores: [11] },
+  ],
+};
+export const DESENHOS = { 1: DESENHO_FASE1, 2: DESENHO_FASE2, 3: DESENHO_FASE3 };
 
 function pontoNoSegmento(px, pz, f, out) {
   const dx = f.bx - f.ax, dz = f.bz - f.az;
@@ -426,6 +478,31 @@ export function criarMundo(cena, fase, qualidade) {
     mundo.objetos.add(m);
     mundo.obstaculos.push({ t: 'c', ax: p.x, az: p.z, bx: p.x, bz: p.z, r: p.r, ativo: true });
   });
+
+  // ---------------- árvores grossas e velhas: ficam dentro do caminho, dá para dar a volta nelas e os tiros param no tronco
+  mundo.troncos = [];
+  if ((D.arvoresGrossas || []).length) {
+    const mCopaG = mCopa.clone(); mCopaG.color.setRGB(tm[0] * 0.78, tm[1] * 0.78, tm[2] * 0.78);
+    const gCopaG = planosCruzados(Math.max(3, qualidade.planosArvore), 12.5, 9.5, 4.4, { inclinado: 0.1 });
+    const esticar = (g, kx, ky) => { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * kx, u.getY(i) * ky); return g; };
+    D.arvoresGrossas.forEach((a, i) => {
+      const r = a.r || 0.62, alt = 7.4 + (i % 3) * 0.5;
+      const g = new THREE.Group(); g.position.set(a.x, 0, a.z); g.rotation.y = i * 1.7;
+      const tronco = new THREE.Mesh(esticar(new THREE.CylinderGeometry(r * 0.72, r, alt, 12, 1, true), 2, 4), mTronco); tronco.position.y = alt / 2;
+      const raiz = new THREE.Mesh(esticar(new THREE.CylinderGeometry(r * 0.98, r * 1.8, 1.0, 12, 1, true), 2, 0.6), mTronco); raiz.position.y = 0.45;
+      const copa = new THREE.Mesh(gCopaG, mCopaG); copa.scale.setScalar(0.92 + (i % 4) * 0.06);
+      for (let k = 0; k < 3; k++) {                                   // galhos grossos saindo do tronco
+        const galho = new THREE.Mesh(esticar(new THREE.CylinderGeometry(0.09, 0.2, 3.2, 6, 1, true), 1, 2), mTronco);
+        const ang = k * 2.1 + i; galho.position.set(Math.cos(ang) * 1.1, alt - 1.4 + k * 0.5, Math.sin(ang) * 1.1);
+        galho.rotation.set(Math.sin(ang) * 0.95, 0, -Math.cos(ang) * 0.95); g.add(galho);
+      }
+      tronco.castShadow = raiz.castShadow = copa.castShadow = true; tronco.receiveShadow = true;
+      g.add(tronco, raiz, copa);
+      mundo.objetos.add(g);
+      mundo.obstaculos.push({ t: 'c', ax: a.x, az: a.z, bx: a.x, bz: a.z, r: r + 0.12, ativo: true, alt });
+      mundo.troncos.push({ x: a.x, z: a.z, r, alt });
+    });
+  }
 
   // ---------------- árvores que pegam fogo (pinheiros iguais aos outros, mas cada um com a sua cor para queimar)
   function criarArvoreFogo(a) {

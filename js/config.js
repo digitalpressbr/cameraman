@@ -3,7 +3,7 @@
 // "implementada: false" = fase planejada, ainda em construção.
 // "referencia" = imagem de consulta em Jogos\cameraman-referencias (fora do jogo; ver docs/referencias-visuais.md).
 
-export const VERSAO = '0.9.0';
+export const VERSAO = '0.10.0';
 
 export const BASE = {
   energiaJogador: 100,
@@ -71,6 +71,7 @@ export function dificuldadeDaFase(n) {
 }
 export const PONTOS = {
   robo: 100, roboGolpe: 150, roboAliado: 40,   // robô derrubado com tiro / com o golpe de perto / pelo aliado
+  soldado: 150, atirador: 200,                 // soldado-robô a pé / atirador escondido atrás da árvore
   chefe: 1000, chefePorFase: 250,
   vida: 300,                     // por vida que sobrou no fim
   pontariaMax: 1000,             // 100% dos tiros no alvo
@@ -112,11 +113,25 @@ export const FASES = [
     tempoAlvo: 520, estrelas: [4200, 5900],
   },
   {
-    numero: 3, referencia: 'fase-03-caixa-de-som-gigante.png', implementada: false,
+    numero: 3, referencia: 'fase-03-caixa-de-som-gigante.png', implementada: true,
     chefe: 'Caixa de Som Gigante',
-    resumo: 'Ataca com ondas sonoras. Na segunda etapa, um braço cai e vira um fio elétrico no chão: encostar tira energia e desliga o tanque.',
-    cenario: { ceu: 0x9cb8d0, nevoa: 0x9db594, chao: 0x546f33, caminho: 0x806446 },
-    inimigos: { energia: 36, velocidade: 5.6, dano: 11, maxSimultaneos: 5 },
+    resumo: 'Solta ondas de som pelo chão: passe pelas aberturas. Na segunda etapa, o braço dele cai e vira um fio elétrico. Não pise no fio, nem com o tanque.',
+    lugar: 'Mata das árvores velhas',
+    // manhã nublada na mata fechada: luz fria, neblina e árvores grossas no meio das clareiras
+    cenario: {
+      ceu: 0x9cb8d0, nevoa: 0x9db594, chao: 0x546f33, caminho: 0x806446,
+      ceuFoto: { horizonte: 0xb4c2bd, tom: 0xd8e2e6 },
+      luz: { sol: 0xeef4ff, forca: 2.15, hemiCeu: 0xd2e2ec, hemiChao: 0x3c4a30, hemiForca: 1.25, giro: -1.1, exposicao: 1.06, nevoaPerto: 20, nevoaLonge: 86 },
+      mata: { pinho: 0.72, tom: [0.8, 0.94, 0.82], capim: [0.82, 0.96, 0.8] },
+      tomChao: 0xcbd9c4,
+    },
+    // voadores dos dois tipos, soldados-robô a pé e atiradores escondidos atrás das árvores grossas
+    inimigos: { tipo: 'misto', energia: 36, velocidade: 5.6, dano: 11, maxSimultaneos: 5 },
+    soldado: { energia: 48, velocidade: 3.1, dano: 7, velocidadeTiro: 15, tiros: 2 },
+    atirador: { energia: 42, dano: 9, velocidadeTiro: 17, giro: 1.05, pausa: 3.2 },
+    chefeTipo: 'caixaSom',
+    chefeDados: { energia: 1400, dano: 17, velocidadeOnda: 8, choque: 8 },
+    tempoAlvo: 660, estrelas: [5600, 7800],
   },
   {
     numero: 4, referencia: null, implementada: false,
