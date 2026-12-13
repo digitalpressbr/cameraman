@@ -1,4 +1,4 @@
-# Batalha na Floresta (versão 0.12.0, 12/12/2026)
+# Batalha na Floresta (versão 0.13.0, 12/12/2026)
 
 O jogo se chamava "Cameraman: Batalha na Floresta" até a versão 0.6.2. A pasta, o repositório e o endereço continuam `cameraman`,
 para não quebrar o aplicativo já instalado nos aparelhos.
@@ -41,11 +41,9 @@ porque o navegador bloqueia módulos em `file://`).
 
 **No computador (teste):** na pasta do jogo, rode `python -m http.server 8731` e abra `http://127.0.0.1:8731/`.
 
-**No celular ou tablet:** o jogo precisa estar publicado num endereço `https://`
-(por exemplo, dentro do site dos Jogos da Varanda no GitHub Pages). Depois:
-1. abrir o endereço no Chrome (Android) ou Safari (iPhone/iPad);
-2. menu do navegador › "Adicionar à tela inicial" (abre em tela cheia e funciona sem internet depois da primeira vez);
-3. deitar o aparelho e tocar em Jogar.
+**No celular ou tablet:** o jogo fica dentro do aplicativo Jogos da Varanda (https://digitalpressbr.github.io/varanda/),
+como o 5º jogo da lista. Quem já tem o aplicativo toca em "Atualizar" e o cartão "Batalha na Floresta" aparece.
+Deitar o aparelho para jogar.
 
 ## Controles
 
@@ -87,6 +85,18 @@ F ou botão direito = golpe, E = tanque, P ou Esc = pausa.
   Jogar a mesma fase de novo deixa trocar a escolha daquela fase (não acumula duas vezes).
 - **Tanque:** a pé, os robôs tiram energia do jogador; dentro do tanque, tiram resistência do tanque. Tanque com resistência
   zerada desliga, o jogador desce e continua a pé.
+
+## O que mudou na versão 0.13.0
+
+- O jogo passou para dentro dos Jogos da Varanda (pasta `batalha/` do site da Varanda) e deixou de ter endereço e
+  aplicativo próprios. O endereço antigo (digitalpressbr.github.io/cameraman) só redireciona para a Varanda.
+- "Sair do jogo" (menu e pausa) e "Voltar para os jogos" (tela de escolher o jogador) voltam para a lista de jogos.
+- Jogadores, fases, melhorias, ajustes e ranking continuam os mesmos: ficam guardados no mesmo lugar do aparelho.
+- Instalação e cópia para jogar sem internet agora são da Varanda; a tela INSTALAR AGORA do jogo saiu.
+- **Para publicar:** subir `VERSAO` em `js/config.js`; na pasta `Jogos\aviaozinho` rodar `python montar.py` e
+  `python montar_site.py` (copia este jogo para `varanda-site\batalha` e refaz o `sw.js` da Varanda); depois
+  `git add -A`, `git commit` e `git push` na pasta `Jogos\varanda-site`. O `git push` desta pasta (`cameraman`) só
+  guarda o código-fonte no GitHub (branch `main`); o endereço antigo é servido pela branch `redirecionar`.
 
 ## O que mudou na versão 0.12.0
 
@@ -195,7 +205,7 @@ F ou botão direito = golpe, E = tanque, P ou Esc = pausa.
   AK-47 com o formato real, aço e madeira com reflexo. Tudo desenhado pelo próprio jogo: nenhuma imagem ou modelo baixado.
 - No celular a sombra é refeita a cada 3 quadros, e o ajuste automático de gráficos fica guardado para a próxima vez.
 
-## Instalar e atualizar (versão 0.3.0)
+## Instalar e atualizar (versão 0.3.0; substituído na 0.13.0, ver acima)
 
 - Quem abre o link no navegador do celular ou do tablet cai na tela INSTALAR AGORA. O jogo vira aplicativo, com ícone próprio
   (sem a marca do Chrome), abre em tela cheia e deitado, e funciona sem internet.
@@ -232,4 +242,4 @@ F ou botão direito = golpe, E = tanque, P ou Esc = pausa.
 - `js/salvar.js`: progresso guardado no aparelho
 - `js/ranking.js`: conversa com o ranking online (nome único, envio dos pontos, lista)
 - `js/instalar.js`: tela de instalar e atualização automática
-- `sw.js` (gerado por `montar_sw.py`), `manifest.webmanifest`: instalação como aplicativo e uso sem internet
+- instalação como aplicativo e uso sem internet: feitos pela Varanda (`aviaozinho\montar_site.py`); `js/instalar.js` só cuida da atualização

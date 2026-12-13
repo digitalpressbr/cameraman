@@ -8,11 +8,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Batalha na Floresta</title>
-<link rel="manifest" href="manifest.webmanifest">
+<link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="img/icone-192.png">
 <link rel="apple-touch-icon" href="img/icone-192.png">
 <meta name="apple-mobile-web-app-title" content="Batalha na Floresta">
-<script>window.__instalar = null; window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__instalar = e; });</script>
 <link rel="stylesheet" href="css/jogo.css">
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
@@ -179,7 +178,7 @@
     </div>
     <p id="erroNome" class="pequena"></p>
     <p id="obsNome" class="pequena">O jogo fica salvo neste aparelho. O nome aparece no ranking e não pode ser igual ao de outro jogador.</p>
-    <div class="botoes"><button id="btVoltarNome" class="oculto">Voltar</button></div>
+    <div class="botoes"><button id="btVoltarNome" class="oculto">Voltar</button><button id="btOutrosJogos" class="oculto">Voltar para os jogos</button></div>
   </div>
   <div class="assinatura"><img src="img/digitalpress.png" alt="Digital Press BR"> Desenvolvido por Digital Press BR</div>
 </div>
@@ -207,20 +206,6 @@
     <p id="erroCarregar" class="pequena"></p>
   </div>
   <div class="assinatura"><img src="img/digitalpress.png" alt="Digital Press BR"> Desenvolvido por Digital Press BR</div>
-</div>
-
-<!-- tela de instalar: aparece para quem abre o link no navegador do celular ou tablet (no app instalado, nunca) -->
-<div id="telaInstalar" class="oculto">
-  <div class="inst">
-    <img class="icone" src="img/icone-192.png" alt="">
-    <h2>Batalha na Floresta</h2>
-    <p class="sub">Jogo de ação grátis para celular e tablet.<br>Depois de instalado, abre pelo ícone e funciona até sem internet.</p>
-    <button id="btInstalar">INSTALAR AGORA<small>Toque aqui e depois em Instalar</small></button>
-    <p id="instMsg"></p>
-    <div id="instPassos" class="oculto"></div>
-    <button id="btSemInstalar">Jogar sem instalar</button>
-    <p class="assinaturaInst"><img src="img/digitalpress.png" alt="Digital Press BR"> Desenvolvido por Digital Press BR</p>
-  </div>
 </div>
 
 <div id="versao"></div>

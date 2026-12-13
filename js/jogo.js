@@ -455,6 +455,7 @@ function abrirNomes(trocar = null, aoAbrir = false) {
   $('campoNome').value = ''; $('erroNome').textContent = '';
   $('btVoltarNome').classList.toggle('oculto', !dados.atual || escolhendoAoAbrir);
   $('btVoltarNome').textContent = trocar ? 'Agora não' : 'Voltar';
+  $('btOutrosJogos').classList.toggle('oculto', !NA_VARANDA || !$('btVoltarNome').classList.contains('oculto'));
   mostrarTela('telaNome');
   desenharRanking(); sincronizarRanking();
 }
@@ -591,6 +592,7 @@ $('btVoltarRanking').onclick = () => { tocar.clique(); mostrarTela(telaAntesDoRa
 window.addEventListener('online', () => sincronizarRanking(true));
 $('btTrocarJogador').onclick = () => { tocar.clique(); abrirNomes(); };
 $('btVoltarNome').onclick = () => { tocar.clique(); trocaDeNome = null; irParaMenu(); };
+$('btOutrosJogos').onclick = () => { tocar.clique(); voltarParaOsJogos(); };
 
 // ---------------- partida em andamento: guardada a cada checkpoint, ao pausar e ao sair
 function salvarPartida() {
@@ -617,7 +619,20 @@ function aplicarPartida(p) {
   colocarNoCheckpoint(); atualizarMarcos();
 }
 
+// dentro do aplicativo Jogos da Varanda (pasta batalha/), sair do jogo é voltar para a lista de jogos
+const NA_VARANDA = /\/batalha\/(index\.html)?$/.test(location.pathname);
+function voltarParaOsJogos() {
+  try { salvarPartida(); } catch (e) { /* segue */ }
+  marcarSessao(false);
+  estado = 'tela'; entrada.ativo = false; soltarTudo();
+  try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) { /* segue */ }
+  try { som.ambienteDesligar(); som.suspender(); } catch (e) { /* segue */ }
+  try { screen.orientation?.unlock?.(); } catch (e) { /* segue */ }
+  location.href = '../';
+}
+
 function sairDoJogo() {
+  if (NA_VARANDA) { voltarParaOsJogos(); return; }
   salvarPartida(); marcarSessao(false);
   estado = 'tela'; entrada.ativo = false; soltarTudo();
   if (document.pointerLockElement) document.exitPointerLock();
