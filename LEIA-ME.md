@@ -1,4 +1,4 @@
-# Batalha na Floresta (versão 0.13.0, 12/12/2026)
+# Batalha na Floresta (versão 0.14.0, 12/12/2026)
 
 O jogo se chamava "Cameraman: Batalha na Floresta" até a versão 0.6.2. A pasta, o repositório e o endereço continuam `cameraman`,
 para não quebrar o aplicativo já instalado nos aparelhos.
@@ -60,7 +60,7 @@ F ou botão direito = golpe, E = tanque, P ou Esc = pausa.
 
 - **Reaparecer (perdeu uma vida):** energia cheia; munição fica a que tinha, com um mínimo que depende da fase
   (fase 1: 40 da AK e 4 do canhão; fase 2: 36 e 3; vai caindo até 24 e 2 na fase 10);
-  o tanque volta consertado ao lado do checkpoint; o chefe mantém a energia que já perdeu; inimigos pequenos em volta somem;
+  o tanque volta consertado ao lado do checkpoint; o chefe mantém o dano que levou, mas recupera 10% da energia total a cada vida perdida na arena; inimigos pequenos em volta somem;
   3 segundos sem levar dano.
 - **Perdeu as quatro vidas:** só a fase atual recomeça do zero, com quatro vidas.
 - **Checkpoints:** postes com luz no caminho (ficam verdes); na luta do chefe, o checkpoint passa a ser a entrada da arena.
@@ -85,6 +85,18 @@ F ou botão direito = golpe, E = tanque, P ou Esc = pausa.
   Jogar a mesma fase de novo deixa trocar a escolha daquela fase (não acumula duas vezes).
 - **Tanque:** a pé, os robôs tiram energia do jogador; dentro do tanque, tiram resistência do tanque. Tanque com resistência
   zerada desliga, o jogador desce e continua a pé.
+
+## O que mudou na versão 0.14.0 (dificuldade maior; ranking zerado, temporada 3)
+
+- Robôs voadores mais rápidos que o jogador (antes eram mais lentos e quem andava nunca era acertado), com mais energia e mais dano; mais robôs por fase (fase 1: 20; fase 2: 30; fases 3 e 4: mais reforço pelos lados e por trás).
+- O robô de lâmina continua seguindo o alvo enquanto prepara o golpe; o robô-serra volta a atacar mais depressa.
+- Os robôs do caminho não somem mais quando o jogador entra na arena: quem passa correndo leva todos para a luta com o chefe.
+- Robô voador que fica mais de 42 m para trás reaparece na frente do jogador.
+- Chefes: mais energia e mais dano. Fora da hora certa (tonto, esfriando, cansado) o tiro vale 60%; na hora certa continua valendo 150%. O jogo avisa isso uma vez.
+- Da fase 2 em diante o chefe recebe ajudantes voadores de tempos em tempos (não valem ponto) e recupera 10% da energia a cada vida que o jogador perde na arena.
+- Munição mais curta: os robôs deixam cair menos. Quando o chefe para e o jogador tem menos de 40 tiros, caem dois caixotinhos perto do jogador (vale para todos os chefes).
+- Os chefes das fases 3 (Caixa de Som Gigante) e 4 (TV Man de Cabeça Destacável) são modelos e lutas diferentes; conferido rodando as duas fases.
+- Medição com jogador automático (sem tanque, com as melhorias que um jogador teria): na versão 0.13.0 ele perdia 0, 0, 1 e 2 a 3 vidas nas fases 1 a 4; na 0.14.0 perde 0, 0 a 1, 2 a 3 e 2 a 8. O resultado varia bastante de uma tentativa para outra, principalmente na luta com o chefe.
 
 ## O que mudou na versão 0.13.0
 
