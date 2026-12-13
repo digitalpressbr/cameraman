@@ -1,4 +1,4 @@
-# Batalha na Floresta (versão 0.14.0, 12/12/2026)
+# Batalha na Floresta (versão 0.14.1, 12/12/2026)
 
 O jogo se chamava "Cameraman: Batalha na Floresta" até a versão 0.6.2. A pasta, o repositório e o endereço continuam `cameraman`,
 para não quebrar o aplicativo já instalado nos aparelhos.
@@ -85,6 +85,11 @@ F ou botão direito = golpe, E = tanque, P ou Esc = pausa.
   Jogar a mesma fase de novo deixa trocar a escolha daquela fase (não acumula duas vezes).
 - **Tanque:** a pé, os robôs tiram energia do jogador; dentro do tanque, tiram resistência do tanque. Tanque com resistência
   zerada desliga, o jogador desce e continua a pé.
+
+## O que mudou na versão 0.14.1 (reinício geral nº 3)
+
+- Pedido do Rodrigo: com a dificuldade nova, todos recomeçam como jogador novo. `REINICIO = 3` apaga os jogadores guardados em cada aparelho (nomes, fases liberadas, melhorias, recordes; som e ajustes ficam) e a tabela `bf_ranking` foi esvaziada.
+- Escada de dificuldade conferida fase a fase: energia, velocidade e dano dos robôs e energia do chefe sobem sempre da fase 1 à 10 (dano dos robôs 8, 11, 12, 13...; chefes 800, 1.200, 1.800, 2.000).
 
 ## O que mudou na versão 0.14.0 (dificuldade maior; ranking zerado, temporada 3)
 
