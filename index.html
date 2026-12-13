@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Batalha na Floresta</title>
+<meta http-equiv="refresh" content="0; url=https://digitalpressbr.github.io/varanda/">
+<style>body{margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#1d2a1a;color:#fff;font:20px system-ui,Arial,sans-serif;text-align:center;padding:0 6vw;box-sizing:border-box}a{color:#ffd54f}small{display:flex;align-items:center;gap:8px;font-size:14px;opacity:.85}small img{width:32px;height:32px;border-radius:50%}</style>
+</head>
+<body>
+<p>A Batalha na Floresta agora fica dentro dos Jogos da Varanda.<br><a href="https://digitalpressbr.github.io/varanda/">Toque aqui para abrir</a></p>
+<small><img src="digitalpress.png" alt="Digital Press BR"> Desenvolvido por Digital Press BR</small>
+<script>
+// tira a cópia antiga guardada no aparelho e segue para o endereço novo
+(async function () {
+  try { if ('serviceWorker' in navigator) for (const r of await navigator.serviceWorker.getRegistrations()) if (/\/cameraman\//.test(r.scope)) await r.unregister(); } catch (e) {}
+  try { if (window.caches) for (const k of await caches.keys()) if (k.indexOf('cameraman-') === 0) await caches.delete(k); } catch (e) {}
+  location.replace('https://digitalpressbr.github.io/varanda/');
+})();
+</script>
+</body>
+</html>
