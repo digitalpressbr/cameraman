@@ -22,7 +22,7 @@ Desenvolvido por Digital Press BR.
 | 2 | Cameraman na Privada | **Pronta e jogável** (trilho abandonado, robôs-serra) |
 | 3 | Caixa de Som Gigante | **Pronta e jogável** (mata das árvores velhas, soldados-robô a pé, atiradores atrás das árvores) |
 | 4 | TV Man de Cabeça Destacável | **Pronta e jogável** (ponte do riacho, tempestade que vira sol, raio na árvore, jipes capotados) |
-| 5 | TV Man Espadachim | Planejada (o cenário de neve já está pronto) |
+| 5 | TV Man Espadachim | **Pronta e jogável** (floresta nevada, lago congelado que escorrega, robôs de escudo, raio que derruba a árvore sem fogo) |
 | 6 | Gigante das Lanternas | Planejada |
 | 7 | TV Man Transformador | Planejada |
 | 8 | Titã Cameraman | Planejada |
@@ -30,7 +30,7 @@ Desenvolvido por Digital Press BR.
 | 10 | Titã Speakerman | Planejada (mensagem final já configurada) |
 
 A configuração das dez fases está em `js/config.js` (campo `implementada`).
-Ao vencer a fase 3 e escolher a melhoria, o jogo avisa que a fase 4 está em construção e oferece repetir a fase.
+Ao vencer a fase 5 e escolher a melhoria, o jogo avisa que a fase 6 está em construção e oferece repetir a fase.
 Cada jogador tem a sua sequência: só entra numa fase quem venceu a anterior com o próprio nome.
 Cada fase tem o seu desenho de caminhos em `js/mundo.js` (`DESENHOS`), a sua luz, o seu robô pequeno e o seu chefe.
 
@@ -85,6 +85,21 @@ F ou botão direito = golpe, E = tanque, P ou Esc = pausa.
   Jogar a mesma fase de novo deixa trocar a escolha daquela fase (não acumula duas vezes).
 - **Tanque:** a pé, os robôs tiram energia do jogador; dentro do tanque, tiram resistência do tanque. Tanque com resistência
   zerada desliga, o jogador desce e continua a pé.
+
+## O que mudou na versão 0.15.0 (fase 5)
+
+- Fase 5 pronta: "Floresta nevada". Chão e árvores com neve, flocos caindo, três clareiras, bifurcação e arena. As fases 1 a 4 não mudaram, então o ranking não foi zerado.
+- Lago congelado no caminho: em cima do gelo o jogador demora para pegar velocidade e para parar.
+- Raio na bifurcação: derruba a árvore sem fogo (na neve nada queima). Um lado fecha e o outro fica livre a pé e de tanque.
+- Robô de escudo (novo): soldado branco com escudo de energia azul. Com o escudo levantado o tiro da AK e o do aliado não passam, e o tiro automático não gasta bala nele. Ele baixa o escudo para mirar e atirar, e é aí que leva o tiro. O golpe de perto e o canhão valem sempre. Vale 200 pontos.
+- Chefe TV Man Espadachim (2.300 de energia): anda atrás do jogador e alterna dois ataques.
+  - Lasers dos ombros: duas linhas vermelhas avisam antes do tiro. Quem corre de lado escapa.
+  - Giro da espada: ele levanta a espada, um círculo vermelho no chão mostra o alcance e ele vem girando, mais devagar do que o jogador corre. Só leva dano quem fica dentro do círculo.
+  - Depois do giro a espada fica presa no chão: é a hora de atirar (o tiro vale 150%). Fora dessa hora o tiro vale 42%.
+  - Defesa: a espada e o escudo ficam azuis e aparece "DEFESA! Pare de atirar!". O tiro da AK não tira energia e volta para o jogador (7 de dano, dá para desviar). Canhão, golpe e aliado também não tiram energia nessa hora.
+  - Segunda etapa (metade da energia): anda mais rápido, dá duas salvas de laser e gira duas vezes antes de a espada prender.
+- Regra de reaparecer: igual às outras fases. Na arena o jogador volta na entrada, o chefe volta a andar e recupera 10% da energia.
+- Medição com jogador automático (sem tanque, com quatro melhorias): em três tentativas perdeu 2 a 3 vidas até o chefe (na fase 4 perde 3) e venceu as três; numa delas perdeu as quatro vidas no chefe e recomeçou a fase.
 
 ## O que mudou na versão 0.14.1 (reinício geral nº 3)
 
@@ -251,6 +266,7 @@ F ou botão direito = golpe, E = tanque, P ou Esc = pausa.
 - `js/modelos2.js`: robô-serra, Cameraman na Privada e desentupidor (fase 2)
 - `js/modelos3.js`: soldado-robô, atirador, laser, Caixa de Som Gigante, onda de som e fio elétrico (fase 3)
 - `js/modelos4.js`: jipe capotado, raio, TV Man de Cabeça Destacável e linha de mira das torretas (fase 4)
+- `js/modelos5.js`: escudo de energia do robô de escudo e TV Man Espadachim (fase 5)
 - `js/clima.js`: chuva, tempestade, relâmpago, sol saindo e neve
 - `js/realista.js`: tanque e AK-47
 - `js/texturas.js`: texturas feitas na hora (capim, terra, casca, folhas, camuflagem, aço, madeira)
