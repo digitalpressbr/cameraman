@@ -1,4 +1,4 @@
-# Batalha na Floresta (versão 0.11.0, 12/12/2026)
+# Batalha na Floresta (versão 0.12.0, 12/12/2026)
 
 O jogo se chamava "Cameraman: Batalha na Floresta" até a versão 0.6.2. A pasta, o repositório e o endereço continuam `cameraman`,
 para não quebrar o aplicativo já instalado nos aparelhos.
@@ -87,6 +87,13 @@ F ou botão direito = golpe, E = tanque, P ou Esc = pausa.
   Jogar a mesma fase de novo deixa trocar a escolha daquela fase (não acumula duas vezes).
 - **Tanque:** a pé, os robôs tiram energia do jogador; dentro do tanque, tiram resistência do tanque. Tanque com resistência
   zerada desliga, o jogador desce e continua a pé.
+
+## O que mudou na versão 0.12.0
+
+- O jogo abre sempre na tela "Quem vai jogar?": cada jogador do aparelho tem um cartão com o nome, a fase, os pontos e a posição no ranking, e embaixo fica o campo do jogador novo. Quem jogou por último vem primeiro.
+- A escolha vale enquanto o jogo estiver aberto. Se o jogo recarregar sozinho para se atualizar, não pergunta de novo. "Sair do jogo" encerra a escolha: ao voltar, pergunta o jogador.
+- O ranking fica sempre à vista: painel com os 5 primeiros na escolha do jogador e no menu, faixa no canto de baixo nas outras telas (fases, pausa, ajustes, pontos, melhoria) e uma linha debaixo dos pontos durante a partida.
+- Com o aparelho em pé o painel some, para sobrar espaço para escrever o nome.
 
 ## O que mudou na versão 0.11.0
 

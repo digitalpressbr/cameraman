@@ -32,6 +32,7 @@
   </div>
   <div id="painelDir">
     <div id="placar"><span class="rot2">PONTOS</span><b id="txtPontos">0</b><span id="txtTempo">0:00</span></div>
+    <div id="hudRank"></div>
     <div id="municao">
       <div id="munAK" class="mun"><i class="bala"></i><span class="rot2">AK-47</span><b id="txtAK">60</b></div>
       <div id="munCanhao" class="mun"><i class="bala can"></i><span class="rot2">CANHÃO</span><b id="txtCanhao">6</b></div>
@@ -58,14 +59,17 @@
 </div>
 
 <!-- telas -->
+<!-- ranking: o painel aparece na escolha do jogador e no menu; nas outras telas fica a faixa do canto -->
+<div id="painelRank" class="oculto">
+  <div class="rkTitulo">&#127942; RANKING</div>
+  <div id="rkLista"></div>
+  <button id="btRanking">ver todos</button>
+</div>
+<div id="chipRank" class="oculto"></div>
+
 <div id="telaInicio" class="tela">
   <button id="btAtualizar">&#8635; Atualizar</button>
   <p id="avisoAtualizar" class="oculto"></p>
-  <div id="painelRank">
-    <div class="rkTitulo">&#127942; RANKING</div>
-    <div id="rkLista"></div>
-    <button id="btRanking">ver todos</button>
-  </div>
   <div class="caixaTela">
     <h1>Batalha<small>na Floresta</small></h1>
     <div class="botoes">
@@ -166,8 +170,9 @@
 <div id="telaNome" class="tela oculto">
   <div class="caixaTela">
     <h2 id="tituloNome">Quem vai jogar?</h2>
-    <p id="tituloJogadores" class="pequena oculto">Toque no seu nome para continuar de onde parou:</p>
+    <p id="tituloJogadores" class="pequena oculto">Toque no seu jogador para continuar de onde parou:</p>
     <div id="listaJogadores"></div>
+    <p id="tituloNovo" class="pequena oculto">Jogador novo:</p>
     <div class="linhaNome">
       <input id="campoNome" type="text" maxlength="14" placeholder="Nome novo" autocomplete="off" autocapitalize="words" enterkeyhint="go">
       <button id="btEntrarNome">Entrar</button>
@@ -176,6 +181,7 @@
     <p id="obsNome" class="pequena">O jogo fica salvo neste aparelho. O nome aparece no ranking e não pode ser igual ao de outro jogador.</p>
     <div class="botoes"><button id="btVoltarNome" class="oculto">Voltar</button></div>
   </div>
+  <div class="assinatura"><img src="img/digitalpress.png" alt="Digital Press BR"> Desenvolvido por Digital Press BR</div>
 </div>
 
 <div id="telaSair" class="tela oculto">

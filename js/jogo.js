@@ -387,8 +387,11 @@ function colocarNoCheckpoint() {
 
 // ---------------------------------------------------------------- telas
 const telas = ['telaInicio', 'telaFases', 'telaSom', 'telaPausa', 'telaMelhoria', 'telaProxima', 'telaCarregando', 'telaNome', 'telaSair', 'telaPontos', 'telaRanking'];
+const TELAS_COM_PAINEL = ['telaInicio', 'telaNome'], TELAS_COM_FAIXA = ['telaFases', 'telaSom', 'telaPausa', 'telaMelhoria', 'telaProxima', 'telaPontos'];
 function mostrarTela(id) {
   for (const t of telas) $(t).classList.toggle('oculto', t !== id);
+  $('painelRank').classList.toggle('oculto', !TELAS_COM_PAINEL.includes(id));          // o ranking fica sempre à vista: painel, faixa ou linha na partida
+  $('chipRank').classList.toggle('oculto', !TELAS_COM_FAIXA.includes(id));
   const jogando = id === null;
   $('hud').classList.toggle('oculto', !jogando);
   $('controles').classList.toggle('oculto', !jogando);
@@ -396,12 +399,18 @@ function mostrarTela(id) {
 }
 let telaAntesDoSom = 'telaInicio';
 
-function irParaMenu() {
+// Ao abrir o jogo, a primeira tela é sempre a de escolher o jogador. Dentro da mesma sessão (o jogo recarregou
+// sozinho para se atualizar, por exemplo) a escolha já feita continua valendo.
+const SESSAO = 'bf_jogador_escolhido';
+function sessaoEscolhida() { try { return sessionStorage.getItem(SESSAO) === '1'; } catch (e) { return false; } }
+function marcarSessao(v) { try { if (v) sessionStorage.setItem(SESSAO, '1'); else sessionStorage.removeItem(SESSAO); } catch (e) {} }
+function irParaMenu(escolher = false) {
   estado = 'menu'; entrada.ativo = false; soltarTudo();
   if (document.pointerLockElement) document.exitPointerLock();
   som.ambienteDesligar();
   montarFase(1);
-  if (!dados.atual) { abrirNomes(); return; }                  // primeira vez no aparelho: pergunta o nome
+  if (!dados.atual || escolher) { abrirNomes(null, true); return; }                  // abrindo o jogo: escolhe quem vai jogar
+  marcarSessao(true);
   $('txtJogador').textContent = dados.atual;
   const tp = salvar.totalPontos(dados);
   $('txtPontosJogador').textContent = tp ? ` · ${milhar(tp)} pontos` : '';
@@ -416,26 +425,38 @@ function irParaMenu() {
 
 // ---------------- jogadores: cada nome tem o seu progresso guardado no aparelho
 let trocaDeNome = null;                                        // nome que precisa ser trocado (já era de outro jogador no ranking)
-function abrirNomes(trocar = null) {
-  estado = 'menu'; trocaDeNome = trocar;
+let escolhendoAoAbrir = false;
+function abrirNomes(trocar = null, aoAbrir = false) {
+  estado = 'menu'; trocaDeNome = trocar; escolhendoAoAbrir = aoAbrir && !trocar;
   const lista = $('listaJogadores'); lista.innerHTML = '';
   const js = trocar ? [] : salvar.jogadores(dados);
+  js.sort((a, b) => (b.nome === dados.atual) - (a.nome === dados.atual) || b.pontos - a.pontos);     // quem jogou por último vem primeiro
+  const rk = dados.base.rankCache.lista || [];
   $('tituloNome').textContent = trocar ? 'Escolha outro nome' : 'Quem vai jogar?';
   $('obsNome').textContent = trocar
     ? `Já existe outro jogador chamado ${trocar} no ranking. Escolha outro nome. Suas fases e seus pontos continuam com você.`
     : (foiReiniciado && !js.length ? 'O ranking recomeçou do zero! Escolha o seu nome para jogar. ' : 'O jogo fica salvo neste aparelho. ') + 'O nome aparece no ranking e não pode ser igual ao de outro jogador.';
   $('tituloJogadores').classList.toggle('oculto', !js.length);
   for (const j of js) {
-    const b = document.createElement('button'), n = document.createElement('b'), d = document.createElement('span');
-    n.textContent = j.nome; d.textContent = 'fase ' + j.fase + (j.pontos ? ' · ' + milhar(j.pontos) + ' pontos' : '') + (j.emAndamento ? ' · em andamento' : '');
-    b.append(n, d);
+    // cartão do jogador: letra do nome, fase, pontos e a posição no ranking
+    const b = document.createElement('button'), rosto = document.createElement('span'), d = document.createElement('span'), n = document.createElement('b'), f = document.createElement('i');
+    rosto.className = 'rosto'; rosto.textContent = j.nome.charAt(0).toUpperCase();
+    d.className = 'dadosJog'; n.textContent = j.nome;
+    f.textContent = 'Fase ' + j.fase + (j.emAndamento ? ' (em andamento)' : '') + (j.pontos ? ' · ' + milhar(j.pontos) + ' pontos' : '');
+    d.append(n, f);
+    const pos = rk.findIndex(l => l.nome.toLowerCase() === j.nome.toLowerCase());
+    if (pos >= 0 && rk[pos].pontos > 0) { const p = document.createElement('i'); p.className = 'pos'; p.textContent = (pos === 0 ? '\u{1F451} ' : '') + (pos + 1) + 'º no ranking'; d.append(p); }
+    if (j.nome === dados.atual && js.length > 1) b.className = 'ultimo';
+    b.append(rosto, d);
     b.onclick = () => { tocar.clique(); salvar.entrar(dados, j.nome); irParaMenu(); };
     lista.appendChild(b);
   }
+  $('tituloNovo').classList.toggle('oculto', !js.length);
   $('campoNome').value = ''; $('erroNome').textContent = '';
-  $('btVoltarNome').classList.toggle('oculto', !dados.atual);
+  $('btVoltarNome').classList.toggle('oculto', !dados.atual || escolhendoAoAbrir);
   $('btVoltarNome').textContent = trocar ? 'Agora não' : 'Voltar';
   mostrarTela('telaNome');
+  desenharRanking(); sincronizarRanking();
 }
 let conferindoNome = false;
 $('btEntrarNome').onclick = async () => {
@@ -491,6 +512,16 @@ function listaDoRanking() {
   lista.forEach((l, i) => { l.pos = i + 1; l.eu = !!eu && l.nome.toLowerCase() === eu.toLowerCase(); });
   return lista;
 }
+// versões curtas do ranking: a faixa do canto (telas sem o painel) e a linha da partida
+function desenharRankingCurto(lista) {
+  const chip = $('chipRank'), hud = $('hudRank'); chip.textContent = ''; hud.textContent = '';
+  if (!lista.length) { chip.textContent = '\u{1F3C6} Ranking: ' + (dados.base.rankCache.quando ? 'ninguém pontuou ainda' : 'aparece com internet'); return; }
+  const p = lista[0], eu = lista.find(l => l.eu);
+  const b = document.createElement('b'); b.textContent = '\u{1F3C6} 1º ' + p.nome + ' · ' + milhar(p.pontos);
+  chip.append(b);
+  if (eu && eu.pos > 1) { const e = document.createElement('em'); e.textContent = 'Você: ' + eu.pos + 'º · ' + milhar(eu.pontos); chip.append(e); }
+  hud.textContent = eu ? (eu.pos === 1 ? '\u{1F451} Você está em 1º' : '\u{1F3C6} Você: ' + eu.pos + 'º · 1º ' + p.nome) : '\u{1F3C6} 1º ' + p.nome + ' · ' + milhar(p.pontos);
+}
 function desenharRanking() {
   const lista = listaDoRanking(), box = $('rkLista'); box.innerHTML = '';
   if (!lista.length) {
@@ -498,9 +529,13 @@ function desenharRanking() {
     v.textContent = dados.base.rankCache.quando ? 'Ninguém pontuou ainda. Vença uma fase e seja o primeiro!' : 'O ranking aparece quando o aparelho estiver com internet.';
     box.appendChild(v);
   }
+  // na escolha do jogador ninguém entrou ainda: ficam marcados todos os jogadores deste aparelho
+  const naEscolha = escolhendoAoAbrir && !$('telaNome').classList.contains('oculto');
+  if (naEscolha) { const daqui = new Set(Object.keys(dados.base.perfis).map(n => n.toLowerCase())); for (const l of lista) l.eu = daqui.has(l.nome.toLowerCase()); }
   for (const l of lista.slice(0, 5)) box.appendChild(linhaRanking(l, (l.pos === 1 ? 'primeiro ' : '') + (l.eu ? 'eu' : '')));
-  const eu = lista.find(l => l.eu);
+  const eu = naEscolha ? null : lista.find(l => l.eu);
   if (eu && eu.pos > 5) box.appendChild(linhaRanking(eu, 'eu fora'));
+  desenharRankingCurto(naEscolha ? [] : lista);
   $('btRanking').classList.toggle('oculto', lista.length <= 5);
   rankPosicao = eu ? eu.pos : 0;
   const todos = $('rkTodos');
@@ -511,17 +546,19 @@ function desenharRanking() {
 // Nunca trava o jogo; a lista é buscada no máximo uma vez por minuto.
 let sincronizando = false;
 async function sincronizarRanking(forcar = false) {
-  if (sincronizando || !dados.atual || !navigator.onLine) return;
+  if (sincronizando || !navigator.onLine) return;
   sincronizando = true;
   try {
     const nome = dados.atual, dono = dados.base.dono;
-    if (dados.rank !== 'ok') {
+    if (!nome) { /* primeira vez no aparelho: só busca a lista */ }
+    else if (dados.rank !== 'ok') {
       const r = await rank.cadastrar(nome, dono);
       if (dados.atual !== nome) return;
       if (r === 'ok') { dados.rank = 'ok'; salvar.gravar(dados); }
       else if (r === 'existe') { dados.rank = 'ocupado'; salvar.gravar(dados); }
     }
-    if (dados.rank === 'ocupado') {
+    if (!nome) { /* nada a enviar */ }
+    else if (dados.rank === 'ocupado') {
       if (estado === 'menu' && !rankAvisado && !$('telaInicio').classList.contains('oculto')) { rankAvisado = true; abrirNomes(nome); }
     } else if (dados.rank === 'ok') {
       const total = salvar.totalPontos(dados);
@@ -548,8 +585,9 @@ function textoRankingNaTelaDePontos() {
   el.textContent = eu.pos === 1 ? '\u{1F451} Você está em 1º lugar no ranking!'
     : `Ranking: ${eu.pos}º lugar, com ${milhar(eu.pontos)} pontos. Faltam ${milhar(acima.pontos - eu.pontos + 10)} para passar ${acima.nome}.`;
 }
-$('btRanking').onclick = () => { tocar.clique(); mostrarTela('telaRanking'); $('rkAviso').textContent = navigator.onLine ? 'Soma da melhor pontuação de cada fase.' : 'Sem internet: esta é a última lista que chegou.'; desenharRanking(); sincronizarRanking(); };
-$('btVoltarRanking').onclick = () => { tocar.clique(); mostrarTela('telaInicio'); };
+let telaAntesDoRanking = 'telaInicio';
+$('btRanking').onclick = () => { tocar.clique(); telaAntesDoRanking = $('telaNome').classList.contains('oculto') ? 'telaInicio' : 'telaNome'; mostrarTela('telaRanking'); $('rkAviso').textContent = navigator.onLine ? 'Soma da melhor pontuação de cada fase.' : 'Sem internet: esta é a última lista que chegou.'; desenharRanking(); sincronizarRanking(); };
+$('btVoltarRanking').onclick = () => { tocar.clique(); mostrarTela(telaAntesDoRanking); desenharRanking(); };
 window.addEventListener('online', () => sincronizarRanking(true));
 $('btTrocarJogador').onclick = () => { tocar.clique(); abrirNomes(); };
 $('btVoltarNome').onclick = () => { tocar.clique(); trocaDeNome = null; irParaMenu(); };
@@ -580,7 +618,7 @@ function aplicarPartida(p) {
 }
 
 function sairDoJogo() {
-  salvarPartida();
+  salvarPartida(); marcarSessao(false);
   estado = 'tela'; entrada.ativo = false; soltarTudo();
   if (document.pointerLockElement) document.exitPointerLock();
   som.ambienteDesligar(); som.suspender();
@@ -712,7 +750,7 @@ $('btGraficos').onclick = () => {
 $('btMenu').onclick = () => { tocar.clique(); irParaMenu(); };
 $('btSairPausa').onclick = () => { som.retomar(); tocar.clique(); sairDoJogo(); };
 $('btSair').onclick = () => { tocar.clique(); sairDoJogo(); };
-$('btVoltarSair').onclick = () => { som.retomar(); irParaMenu(); };
+$('btVoltarSair').onclick = () => { som.retomar(); irParaMenu(true); };
 $('btTiroAuto').onclick = () => { dados.tiroAuto = !dados.tiroAuto; salvar.gravar(dados); atualizarBotoesSom(); tocar.clique(); };
 $('btProxMenu').onclick = () => { tocar.clique(); irParaMenu(); };
 
@@ -2399,7 +2437,7 @@ if (dados.graficos === 'auto' && dados.base.auto) {           // ajuste que o au
 }
 redimensionar();
 montarFase(1);
-irParaMenu();
+irParaMenu(!sessaoEscolhida());
 requestAnimationFrame(quadro);
 
 // instalação como app e atualização automática (no meio da partida, a atualização espera a volta ao menu)
@@ -2408,7 +2446,7 @@ instalar.iniciar({ movel, podeRecarregar: () => estado === 'menu' || estado === 
 // ganchos para teste automático (não interferem no jogo)
 window.__cm = {
   get estado() { return estado; }, jog, entrada,
-  get tanque() { return tanque; }, get aliado() { return aliado; }, get chefe() { return chefe; }, get clima() { return clima; },
+  get tanque() { return tanque; }, get aliado() { return aliado; }, get chefe() { return chefe; }, get clima() { return clima; }, irParaMenu,
   get drones() { return drones; }, get mundo() { return mundo; }, get dados() { return dados; },
   get placar() { return placar; }, VM, camVM, ak, cenaVM, sincronizarRanking, desenharRanking, listaDoRanking, get tirosInimigos() { return tirosInimigos; }, get ondasSom() { return ondasSom; }, get fio() { return fio; }, get fila() { return fila; }, get mun() { return MUN; }, get fase() { return fase; }, contaDaFase, causarDano,
   comecarFase, pausar, retomar, danoJogador, renderer, camera, cena, sol, aplicarNivel,
