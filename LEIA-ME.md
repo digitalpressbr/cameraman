@@ -319,3 +319,10 @@ F ou botão direito = golpe, E = tanque, P ou Esc = pausa.
 - O total do jogador é a soma do recorde de cada fase, e é esse total que vai para o ranking.
 - A dificuldade da fase 5 mudou: ranking na temporada 5.
 
+## O que mudou na versão 0.20.0 (lobo e urso mais resistentes, mais rápidos e mais difíceis de acertar)
+
+- Lobo: energia 3,2 vezes a do robô da fase (era 0,6), corre a 1,55 vez a velocidade do robô (quase o dobro do jogador), faz ziguezague mais largo e, quando leva tiro correndo, salta de lado (no máximo uma vez a cada 0,8 s). O bote passou de 11,5 para 13 m/s. Deixa 2 caixotinhos de munição.
+- Urso: energia 15 vezes a do robô da fase (era 3,5), anda a 4,4 m/s (era 3,2), investe a 13 m/s e descansa 1,9 s (era 2,5). Deixa 4 caixotinhos.
+- Pontos: lobo 200 (era 120) e urso 700 (era 400).
+- A dificuldade das fases 2 a 5 mudou: ranking na temporada 6.
+
