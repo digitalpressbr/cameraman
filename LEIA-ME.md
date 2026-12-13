@@ -335,3 +335,12 @@ F ou botão direito = golpe, E = tanque, P ou Esc = pausa.
 - Ondas com `semExtra` não ganham os voadores a mais da fase (usado na caverna e nas lutas com o Pé-Grande).
 - As fases 1 a 5 não mudaram: o ranking continua na temporada 6.
 
+## O que mudou na versão 0.22.0 (ranking sempre preenchido e pontos só do que o jogador derrubou)
+
+- Causa do "ninguém pontuou ainda": o ranking foi zerado três vezes em 13/12 (temporadas 4, 5 e 6, uma a cada aumento de dificuldade) e a zeragem apagava os recordes de todas as fases, inclusive os da fase 1, que não tinha mudado.
+- Temporada por fase: `MUDOU` em `js/config.js` diz quais fases ficaram mais difíceis em cada temporada. Ao subir a temporada, o aparelho só apaga os recordes dessas fases (`salvar.conferirTemporada`). Temporada fora da lista apaga todas. No banco, a receita está no fim de `docs/ranking_floresta.sql`.
+- `bf_ver` passou a listar todos os jogadores cadastrados, mesmo com 0 ponto (a coroa só aparece para quem tem ponto).
+- Fora da partida, a lista do ranking é buscada de novo a cada minuto e quando o jogo volta para a frente. Se o servidor não responde, só tenta de novo em 5 minutos.
+- Pontos: o que o aliado derruba não vale ponto nem entra na contagem (antes valia 40). Se o jogador tirou mais energia do robô que o aliado e o aliado só deu o último tiro, o robô é do jogador. A linha "Pontaria" virou "Munição bem usada" e mostra quantos tiros foram dados.
+- Recorde da fase 1 do Theo (7.200, feito na temporada 3) devolvido no banco.
+
