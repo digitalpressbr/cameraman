@@ -23,14 +23,14 @@ Desenvolvido por Digital Press BR.
 | 3 | Caixa de Som Gigante | **Pronta e jogável** (mata das árvores velhas, soldados-robô a pé, atiradores atrás das árvores) |
 | 4 | TV Man de Cabeça Destacável | **Pronta e jogável** (ponte do riacho, tempestade que vira sol, raio na árvore, jipes capotados) |
 | 5 | TV Man Espadachim | **Pronta e jogável** (floresta nevada, lago congelado que escorrega, robôs de escudo, raio que derruba a árvore sem fogo) |
-| 6 | Gigante das Lanternas | Planejada |
+| 6 | Gigante das Lanternas | Pronta (v0.21.0): vale de neve, caverna de gelo, Pé-Grande |
 | 7 | TV Man Transformador | Planejada |
 | 8 | Titã Cameraman | Planejada |
 | 9 | TV Man Comandante | Planejada |
 | 10 | Titã Speakerman | Planejada (mensagem final já configurada) |
 
 A configuração das dez fases está em `js/config.js` (campo `implementada`).
-Ao vencer a fase 5 e escolher a melhoria, o jogo avisa que a fase 6 está em construção e oferece repetir a fase.
+Ao vencer a fase 6 e escolher a melhoria, o jogo avisa que a fase 7 está em construção e oferece repetir a fase.
 Cada jogador tem a sua sequência: só entra numa fase quem venceu a anterior com o próprio nome.
 Cada fase tem o seu desenho de caminhos em `js/mundo.js` (`DESENHOS`), a sua luz, o seu robô pequeno e o seu chefe.
 
@@ -325,4 +325,13 @@ F ou botão direito = golpe, E = tanque, P ou Esc = pausa.
 - Urso: energia 15 vezes a do robô da fase (era 3,5), anda a 4,4 m/s (era 3,2), investe a 13 m/s e descansa 1,9 s (era 2,5). Deixa 4 caixotinhos.
 - Pontos: lobo 200 (era 120) e urso 700 (era 400).
 - A dificuldade das fases 2 a 5 mudou: ranking na temporada 6.
+
+## O que mudou na versão 0.21.0 (fase 6: Vale do Pé-Grande)
+
+- Fase 6 pronta. Cenário de neve no fim da tarde, com caverna de gelo comprida (três trechos emendados, com curva), lago congelado e bifurcação com raio.
+- Pé-Grande (`criarYeti` em `js/modelos6.js`, lógica `atualizarPeGrande` em `js/jogo.js`): gigante de pelo branco, 1.500 de energia, com barra em cima da cabeça. Joga bolas de neve em arco (o círculo azul no chão mostra onde cai; quem é acertado anda mais devagar por 2 s) e, de perto, dá um pisão. A cada quarto de energia perdida caem dois caixotinhos de munição; ao cair, mais quatro. Vale 1.200 pontos. Se o jogador perde a vida, ele volta inteiro para o lugar dele. São dois na fase: no vale depois da caverna e no lago congelado.
+- Pontas de gelo (`D.estalactites`): dez no teto da caverna. Tremem quando alguém vem chegando, mostram o círculo azul e caem. Tiram 12 de energia (no tanque, bem menos). Ficam espalhadas, sempre sobra lado para passar.
+- Chefe Gigante das Lanternas (`js/modelos7.js`, lógica `logicaLanternas`): 3.300 de energia. As lanternas acendem devagar, a tela ganha uma claridade suave (sobe e desce em meio segundo, no máximo 70% de opacidade no centro, sem piscar e sem tela branca; de lado ou atrás de uma pedra quase não atrapalha) e só depois ele levanta o punho. O círculo vermelho segue o jogador por 0,6 s e fica parado mais de 1 s antes do soco. Depois o punho fica preso no chão por 3,5 s (hora de atirar). Na segunda etapa, dois socos seguidos.
+- Ondas com `semExtra` não ganham os voadores a mais da fase (usado na caverna e nas lutas com o Pé-Grande).
+- As fases 1 a 5 não mudaram: o ranking continua na temporada 6.
 
