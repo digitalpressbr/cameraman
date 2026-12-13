@@ -276,3 +276,10 @@ F ou botão direito = golpe, E = tanque, P ou Esc = pausa.
 - `js/ranking.js`: conversa com o ranking online (nome único, envio dos pontos, lista)
 - `js/instalar.js`: tela de instalar e atualização automática
 - instalação como aplicativo e uso sem internet: feitos pela Varanda (`aviaozinho\montar_site.py`); `js/instalar.js` só cuida da atualização
+
+## O que mudou na versão 0.16.0 (entrar com o mesmo nome em outro aparelho)
+
+- Na tela "Quem vai jogar?", quem digita um nome que já existe no ranking vê o botão "Sou eu, entrar como ...". Ele entra com o mesmo nome neste aparelho.
+- As fases liberadas, as melhorias e os recordes agora sobem junto do nome (coluna `progresso` de `bf_ranking`, funções `bf_entrar` e `bf_guardar`, arquivo `Jogos\aviaozinho\ranking_entrar.sql`). A partida em andamento (checkpoint) continua só no aparelho.
+- Não tem senha: quem digitar o nome e tocar em "Sou eu" entra como aquele jogador.
+- Conserto: jogador novo nascia marcado na temporada 1 e perdia os recordes guardados no aparelho ao abrir o jogo de novo. Agora nasce na temporada em vigor.
